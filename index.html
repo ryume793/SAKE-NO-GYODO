@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>さけの魚道（仮）試作</title>
+<style>
+:root{
+  --ink:#3d2c1e; --paper:#f7ecd7; --paper2:#fff8ea; --wood:#b07a45; --wood2:#8a5a30;
+  --river:#5fa8b8; --accent:#c8552e; --good:#4e7d3a;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+  --sal:env(safe-area-inset-left,0px); --sar:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent; touch-action:manipulation}
+html,body{margin:0;padding:0;height:100%;overscroll-behavior:none}
+body{
+  font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+  background:linear-gradient(180deg,#e8d3ac,#d9ba85); color:var(--ink);
+  user-select:none;-webkit-user-select:none;
+}
+#app{height:100dvh;display:flex;flex-direction:column;
+  padding:calc(var(--sat) + 6px) calc(var(--sar) + 8px) calc(var(--sab) + 8px) calc(var(--sal) + 8px);
+  max-width:560px;margin:0 auto}
+header{display:flex;align-items:center;gap:6px}
+.iconbtn{min-width:44px;height:44px;white-space:nowrap;border-radius:12px;border:2px solid var(--wood2);
+  background:var(--paper2);font-size:15px;font-weight:700;color:var(--ink);cursor:pointer;padding:0 8px}
+.iconbtn:active{transform:scale(.96)}
+#forecast{flex:1;display:flex;gap:4px;justify-content:center}
+.fc{background:var(--paper2);border:2px solid #d8bd8d;border-radius:12px;padding:2px 8px;
+  text-align:center;line-height:1.15;min-width:64px}
+.fc.now{border-color:var(--accent);background:#fff}
+.fc .s{font-size:17px;font-weight:800;white-space:nowrap}
+.fc .t{font-size:10px;color:#8a6b45;white-space:nowrap}
+#roundLbl{font-weight:800;font-size:15px;white-space:nowrap;background:var(--paper2);
+  border:2px solid #d8bd8d;border-radius:12px;padding:8px 8px}
+#scores{display:flex;gap:5px;margin-top:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+#scores::-webkit-scrollbar{display:none}
+.chip{flex:1 1 0;min-width:0;background:var(--paper2);border:2px solid #d8bd8d;border-radius:12px;
+  padding:3px 5px;line-height:1.25}
+.chip.turn{border-color:var(--accent);box-shadow:0 0 0 2px #c8552e33}
+.chip .nm{font-weight:800;font-size:12px;white-space:nowrap;overflow:hidden}
+.chip .pt{font-weight:800;color:var(--accent);font-size:15px}
+.chip .rs{font-size:10px;white-space:nowrap;letter-spacing:-.02em}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid #fff;
+  box-shadow:0 0 0 1px #0003;vertical-align:-1px;margin-right:3px}
+main{flex:1;display:flex;min-height:0;margin-top:6px;gap:8px}
+#boardWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,#f3e2bd,#ecd3a4);border:4px solid var(--wood);
+  border-radius:18px;box-shadow:inset 0 0 0 3px #fff6, 0 4px 14px #0003;overflow:hidden}
+#board{width:100%;height:100%;display:block}
+.flow{animation:flowmove 2.6s linear infinite}
+@keyframes flowmove{to{stroke-dashoffset:-36}}
+#side{display:flex;flex-direction:column;gap:6px}
+#panel{background:var(--paper2);border:2px solid #d8bd8d;border-radius:16px;padding:8px}
+#myRes{display:flex;gap:5px;justify-content:space-between}
+.res{flex:1;text-align:center;background:#fff;border:2px solid #e5cf9f;border-radius:12px;padding:3px 0;line-height:1.15}
+.res .ic{font-size:20px}
+.res .n{font-size:18px;font-weight:800}
+.res .lb{font-size:10px;color:#8a6b45}
+#hint{font-size:13px;font-weight:700;text-align:center;margin:6px 2px 2px;min-height:18px}
+#actions{display:grid;grid-template-columns:1fr 1fr 1fr 1.25fr;gap:6px;margin-top:6px}
+.abtn{min-height:52px;border-radius:14px;border:2px solid var(--wood2);background:#fff;
+  font-size:15px;font-weight:800;color:var(--ink);cursor:pointer;padding:4px 2px;line-height:1.2}
+.abtn small{display:block;font-size:10px;font-weight:600;color:#8a6b45}
+.abtn:active{transform:scale(.96)}
+.abtn:disabled{opacity:.45}
+.abtn.primary{background:var(--accent);border-color:#9c3f1f;color:#fff}
+.abtn.primary small{color:#ffd9c9}
+#log{background:#3d2c1e;color:#f7ecd7;border-radius:14px;padding:7px 10px;font-size:12.5px;
+  line-height:1.45;height:64px;overflow:hidden}
+#log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#log div:first-child{font-weight:700;color:#fff}
+/* overlays */
+.overlay{position:fixed;inset:0;background:#2c1d1088;display:none;align-items:center;justify-content:center;
+  z-index:40;padding:calc(var(--sat) + 14px) 14px calc(var(--sab) + 14px)}
+.overlay.show{display:flex}
+.card{background:var(--paper2);border:4px solid var(--wood);border-radius:22px;max-width:430px;width:100%;
+  max-height:100%;overflow-y:auto;padding:18px 18px 16px;text-align:center;box-shadow:0 10px 30px #0006}
+.card h1{margin:2px 0 4px;font-size:34px;letter-spacing:.04em}
+.card h2{margin:2px 0 8px;font-size:23px}
+.card p{margin:6px 0;font-size:15px;line-height:1.55}
+.bigbtn{display:block;width:100%;min-height:56px;margin:10px 0 0;border-radius:16px;cursor:pointer;
+  border:2px solid var(--wood2);background:#fff;font-size:18px;font-weight:800;color:var(--ink)}
+.bigbtn.primary{background:var(--accent);border-color:#9c3f1f;color:#fff}
+.bigbtn:active{transform:scale(.97)}
+.seg{display:flex;gap:6px;justify-content:center;margin:10px 0 2px}
+.seg button{flex:1;min-height:52px;border-radius:14px;border:2px solid var(--wood2);background:#fff;
+  font-size:17px;font-weight:800;color:var(--ink);cursor:pointer}
+.seg button.sel{background:var(--good);border-color:#385c28;color:#fff}
+.credit{font-size:12px;color:#8a6b45;margin-top:12px}
+.buildrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:8px 0;
+  background:#fff;border:2px solid #e5cf9f;border-radius:16px;padding:9px 12px;cursor:pointer;color:var(--ink)}
+.buildrow:disabled{opacity:.45}
+.buildrow .bi{font-size:30px}
+.buildrow .bt{font-size:17px;font-weight:800}
+.buildrow .bd{font-size:12px;color:#8a6b45;line-height:1.35}
+.buildrow .bc{margin-left:auto;font-size:15px;font-weight:800;white-space:nowrap;text-align:right}
+.pickrow{display:flex;align-items:center;gap:6px;justify-content:center;margin:5px 0;flex-wrap:wrap}
+.pick{min-width:52px;min-height:52px;border-radius:14px;border:2px solid #e5cf9f;background:#fff;
+  font-size:16px;font-weight:800;color:var(--ink);cursor:pointer;padding:2px 6px;line-height:1.2}
+.pick.sel{border-color:var(--accent);background:#ffe9dd}
+.pick small{display:block;font-size:10px;color:#8a6b45}
+.stepper{display:flex;align-items:center;gap:4px}
+.stepper button{width:42px;height:42px;border-radius:12px;border:2px solid var(--wood2);background:#fff;
+  font-size:20px;font-weight:800;cursor:pointer;color:var(--ink)}
+.stepper .v{min-width:26px;font-size:19px;font-weight:800;text-align:center}
+.lbl{font-size:13px;font-weight:800;color:#8a6b45;margin-top:10px}
+#toast{position:fixed;left:50%;top:calc(var(--sat) + 64px);transform:translateX(-50%) translateY(-8px);
+  background:#3d2c1e;color:#fff;font-weight:800;font-size:17px;padding:10px 20px;border-radius:999px;
+  opacity:0;pointer-events:none;transition:.25s;z-index:60;white-space:nowrap;box-shadow:0 6px 18px #0005}
+#toast.show{opacity:1;transform:translateX(-50%)}
+.resultrow{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid #e5cf9f;
+  border-radius:14px;padding:9px 12px;margin:7px 0;font-size:16px;font-weight:700;text-align:left}
+.resultrow .pt{margin-left:auto;font-size:20px;font-weight:800;color:var(--accent)}
+.howto{text-align:left;font-size:14px;line-height:1.6}
+.howto b{color:var(--accent)}
+@media (orientation:landscape) and (max-height:500px){
+  #app{max-width:none;padding-top:4px;padding-bottom:4px}
+  .iconbtn{height:38px;min-width:40px}
+  #roundLbl{padding:5px 8px}
+  #scores{margin-top:4px}.chip{padding:1px 6px}
+  main{margin-top:4px}
+  main{flex-direction:row}
+  #boardWrap{flex:1.7}
+  #side{flex:1;min-width:272px;overflow-y:auto}
+  #log{height:56px}
+  .fc{min-width:56px}.fc .s{font-size:15px}
+  .card h1{font-size:28px}
+}
+@media (orientation:portrait){
+  main{flex-direction:column}
+  #boardWrap{flex:1}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="iconbtn" id="portBtn" aria-label="港へ戻る">⚓ 港</button>
+    <div id="forecast"></div>
+    <div id="roundLbl">-</div>
+    <button class="iconbtn" id="soundBtn" aria-label="音のオンオフ">🔊</button>
+  </header>
+  <div id="scores"></div>
+  <main>
+    <div id="boardWrap"><svg id="board" viewBox="0 0 400 540" preserveAspectRatio="xMidYMid meet" role="img" aria-label="川の盤面"></svg></div>
+    <div id="side">
+      <div id="panel">
+        <div id="myRes"></div>
+        <div id="hint">地点をタップして建てよう</div>
+        <div id="actions">
+          <button class="abtn" id="tradeBtn">🤝 交渉<small id="tradeSub">あと2回</small></button>
+          <button class="abtn" id="marketBtn">🏪 市場<small id="marketSub">3→1</small></button>
+          <button class="abtn" id="laborBtn">✋ 労力<small id="laborSub">0枚</small></button>
+          <button class="abtn primary" id="endBtn">終わる ▶<small>次の人へ</small></button>
+        </div>
+      </div>
+      <div id="log"></div>
+    </div>
+  </main>
+</div>
+
+<div class="overlay show" id="titleOv">
+  <div class="card">
+    <div style="font-size:44px;line-height:1">🐟</div>
+    <h1>さけの魚道</h1>
+    <p><b>下流の魚道がつながらないと、<br>鮭は上流へ来ない。</b></p>
+    <p>魚道をつなぎ、産卵床と孵化場で<br>10点を目指そう。交渉が鍵！</p>
+    <div class="lbl">人数（あなた＋CPU）</div>
+    <div class="seg" id="countSeg">
+      <button data-n="2">2人</button><button data-n="3">3人</button><button data-n="4" class="sel">4人</button>
+    </div>
+    <button class="bigbtn primary" id="startBtn">▶ はじめる</button>
+    <button class="bigbtn" id="howBtn">📖 遊び方</button>
+    <button class="bigbtn" id="titleSoundBtn">🔊 音：オン</button>
+    <div class="credit">試作版 ／ ryuichi umeda</div>
+  </div>
+</div>
+
+<div class="overlay" id="sheetOv"><div class="card" id="sheetCard"></div></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ================= ロジック（DOMなしでも動く） ================= */
+const RES = ["wood","stone","water","fry"];
+const RES_INFO = {
+  wood:{icon:"🪵",name:"木"}, stone:{icon:"🪨",name:"石"},
+  water:{icon:"💧",name:"清水"}, fry:{icon:"🐟",name:"稚魚"}
+};
+const BUILDINGS = {
+  spawn:{icon:"🥚",name:"産卵床",pt:2,cost:{stone:2,water:1},desc:"春🪨・秋🐟（遡上がつながれば）",needsRiver:true},
+  hatch:{icon:"🏠",name:"孵化場",pt:2,cost:{wood:1,water:1,fry:2},desc:"春🐟・夏💧・秋🐟（遡上がつながれば）",needsRiver:true},
+  smoke:{icon:"♨️",name:"燻製小屋",pt:1,cost:{wood:2,fry:1},desc:"冬🪵。資源2→1変換（市場画面）",needsRiver:false},
+  ferry:{icon:"⛵",name:"渡し場",pt:0,cost:{wood:1,stone:1},desc:"市場が2→1に。春🪨",needsRiver:false}
+};
+const FISHWAY_COST = {wood:2,stone:2};
+const BUILDING_CAPS = {spawn:3,hatch:3,smoke:2,ferry:1};
+const SEASONS = {
+  spring:{icon:"🌸",name:"春",base:"water",baseLabel:"💧+1"},
+  summer:{icon:"🌿",name:"夏",base:"wood",baseLabel:"🪵+1"},
+  autumn:{icon:"🍂",name:"秋",base:"fry",baseLabel:"🐟+1"},
+  winter:{icon:"❄️",name:"冬",base:"stone",baseLabel:"🪨+1"}
+};
+const PLAYER_DEFS = [
+  {name:"あなた",color:"#d94f30",shape:"●"},{name:"あお",color:"#3a5f9e",shape:"▲"},
+  {name:"きいろ",color:"#c99327",shape:"■"},{name:"むらさき",color:"#7a4a9e",shape:"◆"}
+];
+/* 堰：downstream=海側で先に必要な堰 */
+const WEIR_DEFS = [
+  {id:"W1",x:200,y:415,name:"下流の堰",downstream:[]},
+  {id:"W2",x:200,y:300,name:"中流の堰",downstream:["W1"]},
+  {id:"W3",x:200,y:165,name:"上流の堰",downstream:["W1","W2"]},
+  {id:"WL",x:96,y:130,name:"西支流の堰",downstream:["W1","W2"]},
+  {id:"WR",x:304,y:130,name:"東支流の堰",downstream:["W1","W2"]}
+];
+/* 建設地点：path=海まで通る堰 */
+const SITE_DEFS = [
+  {id:"M0L",x:146,y:466,path:[]},{id:"M0R",x:254,y:466,path:[]},
+  {id:"M1L",x:146,y:356,path:["W1"]},{id:"M1R",x:254,y:352,path:["W1"]},
+  {id:"M2L",x:146,y:246,path:["W1","W2"]},{id:"M2R",x:254,y:242,path:["W1","W2"]},
+  {id:"M3L",x:146,y:104,path:["W1","W2","W3"]},{id:"M3R",x:254,y:100,path:["W1","W2","W3"]},
+  {id:"LL",x:104,y:188,path:["W1","W2"]},
+  {id:"LH1",x:52,y:96,path:["W1","W2","WL"]},{id:"LH2",x:122,y:66,path:["W1","W2","WL"]},
+  {id:"RL",x:296,y:188,path:["W1","W2"]},
+  {id:"RH1",x:348,y:96,path:["W1","W2","WR"]},{id:"RH2",x:278,y:66,path:["W1","W2","WR"]},
+  {id:"B0L",x:94,y:412,path:[]},{id:"B0R",x:306,y:412,path:[]},
+  {id:"B1L",x:98,y:302,path:["W1"]},{id:"B1R",x:302,y:302,path:["W1"]},
+  {id:"B2L",x:66,y:238,path:["W1","W2"]},{id:"B2R",x:334,y:238,path:["W1","W2"]},
+  {id:"B3L",x:52,y:356,path:["W1"]},{id:"B3R",x:348,y:356,path:["W1"]}
+];
+function rngNext(st){ // xorshift32
+  let x=st.seed>>>0||2463534242;
+  x^=x<<13; x>>>=0; x^=x>>17; x^=x<<5; x>>>=0;
+  st.seed=x; return x/4294967296;
+}
+function totalRes(r){ return RES.reduce((s,k)=>s+(r[k]||0),0); }
+function canPay(res,cost){ return RES.every(k=>(res[k]||0)>=(cost[k]||0)); }
+function pay(res,cost){ RES.forEach(k=>{res[k]-=(cost[k]||0);}); }
+function gain(res,g){ RES.forEach(k=>{res[k]+=(g[k]||0);}); }
+function costText(cost){ return RES.filter(k=>cost[k]).map(k=>RES_INFO[k].icon+cost[k]).join(" "); }
+function resText(r){ const t=RES.filter(k=>r[k]).map(k=>RES_INFO[k].icon+r[k]).join(" "); return t||"なし"; }
+
+function createGame(numPlayers,seed){
+  const maxRounds = numPlayers===4?9:numPlayers===3?11:13;
+  const st = {
+    numPlayers, maxRounds, round:1, turn:0, phase:"play", winner:null,
+    seed:(seed||1234567)%2147483648, log:[], unpaid:{}, // unpaid[payerIdx]=[ownerIdx...]
+    players:[], sites:SITE_DEFS.map(s=>({...s,building:null})),
+    weirs:WEIR_DEFS.map(w=>({...w,owner:null})),
+    fees:{}, forecast:[]
+  };
+  for(let i=0;i<numPlayers;i++){
+    st.players.push({...PLAYER_DEFS[i],isCPU:i!==0,
+      res:{wood:2,stone:1,water:1,fry:1},labor:i===0?0:1,builds:0,fishways:0,offers:0,smokeUsed:false,marketUsed:0});
+    st.fees[i]={}; for(let j=0;j<numPlayers;j++) if(j!==i) st.fees[i][j]=1;
+  }
+  // 既存の下流魚道（漁協・無料）と初期産卵床
+  st.weirs[0].owner=-1;
+  const initSites=["M1L","M1R","M0L","M0R"];
+  for(let i=0;i<numPlayers;i++){
+    const s=st.sites.find(x=>x.id===initSites[i]);
+    s.building={type:"spawn",owner:i};
+  }
+  // 季節デッキ：各季節3枚×12枚をシャッフルして引く（周期を崩す）。予報はデッキの先読み
+  const deck=[];
+  while(deck.length<maxRounds+3){
+    const pack=["spring","spring","spring","summer","summer","summer",
+                "autumn","autumn","autumn","winter","winter","winter"];
+    for(let i=pack.length-1;i>0;i--){ const j=Math.floor(rngNext(st)*(i+1)); [pack[i],pack[j]]=[pack[j],pack[i]]; }
+    deck.push(...pack);
+  }
+  st.forecast=deck.slice(0,maxRounds+3);
+  return st;
+}
+function weirById(st,id){ return st.weirs.find(w=>w.id===id); }
+function siteConnected(st,site){ return site.path.every(id=>weirById(st,id).owner!==null); }
+function missingWeirs(st,site){ return site.path.filter(id=>weirById(st,id).owner===null); }
+function pathOwners(st,site,except){
+  const set=new Set();
+  site.path.forEach(id=>{ const o=weirById(st,id).owner; if(o!==null&&o>=0&&o!==except) set.add(o); });
+  return [...set];
+}
+function facilityActive(st,site){
+  if(!site.building) return false;
+  if(!BUILDINGS[site.building.type].needsRiver) return true;
+  if(!siteConnected(st,site)) return false;
+  const unpaid=st.unpaid[site.building.owner]||[];
+  return !pathOwners(st,site,site.building.owner).some(o=>unpaid.includes(o));
+}
+function score(st,p){
+  let s=0;
+  if(st.weirs.filter(w=>w.owner===p).length>=2) s+=1; // 魚道ボーナス
+
+  st.sites.forEach(site=>{
+    if(!site.building||site.building.owner!==p) return;
+    const b=BUILDINGS[site.building.type];
+    if(b.needsRiver && !facilityActive(st,site)) return;
+    s+=b.pt;
+  });
+  return s;
+}
+function hasBuilding(st,p,type){ return st.sites.some(s=>s.building&&s.building.owner===p&&s.building.type===type); }
+function marketRate(st,p){ return hasBuilding(st,p,"ferry")?2:3; }
+
+/* ラウンド開始：遡上料の支払い→生産 */
+function startRound(st){
+  const season=st.forecast[st.round-1];
+  const msgs=[];
+  st.unpaid={}; st._feeReceived={};
+  // 遡上料：他人の魚道を使う人は所有者ごとに料率分（上限3）を払う。払えなければその施設は今R無効
+  for(let p=0;p<st.numPlayers;p++){
+    const owners=new Set();
+    st.sites.forEach(site=>{
+      if(site.building&&site.building.owner===p&&BUILDINGS[site.building.type].needsRiver&&siteConnected(st,site))
+        pathOwners(st,site,p).forEach(o=>owners.add(o));
+    });
+    owners.forEach(o=>{
+      const fee=Math.min(3,st.fees[p][o]??1);
+      st._feeReceived=st._feeReceived||{};
+      if(fee<=0) return;
+      if(totalRes(st.players[p].res)>=fee){
+        // 一番多い資源から払う（稚魚は最後）
+        let left=fee; const order=[...RES].sort((a,b)=>(st.players[p].res[b]-(b==="fry"?99:0))-(st.players[p].res[a]-(a==="fry"?99:0)));
+        const paid={};
+        for(const k of order){ const take=Math.min(left,st.players[p].res[k]); if(take>0){st.players[p].res[k]-=take;paid[k]=take;left-=take;} if(!left)break; }
+        // 所有者の受取は1R合計1まで（超えた分は消滅＝独走防止）
+        const room=Math.max(0,1-(st._feeReceived[o]||0));
+        const received={}; let rLeft=room;
+        RES.forEach(k=>{ const take=Math.min(rLeft,paid[k]||0); if(take>0){received[k]=take;rLeft-=take;} });
+        gain(st.players[o].res,received);
+        st._feeReceived[o]=(st._feeReceived[o]||0)+totalRes(received);
+        msgs.push(`🐟 ${st.players[p].name}→${st.players[o].name} 遡上料 ${resText(paid)}`);
+      }else{
+        (st.unpaid[p]=st.unpaid[p]||[]).push(o);
+        msgs.push(`⚠️ ${st.players[p].name}は遡上料を払えず、今Rは遡上なし`);
+      }
+    });
+  }
+  // 生産
+  for(let p=0;p<st.numPlayers;p++){
+    const g={}; g[SEASONS[season].base]=1;
+    let buildingGain=0;
+    st.sites.forEach(site=>{
+      if(!site.building||site.building.owner!==p) return;
+      const t=site.building.type; let add=null;
+      if(t==="spawn"&&facilityActive(st,site)){ if(season==="spring")add="stone"; if(season==="autumn")add="fry"; }
+      if(t==="hatch"&&facilityActive(st,site)){ if(season==="spring"||season==="autumn")add="fry"; if(season==="summer")add="water"; }
+      if(t==="smoke"&&season==="winter") add="wood";
+      if(t==="ferry"&&season==="spring") add="stone";
+      if(add){ g[add]=(g[add]||0)+1; buildingGain++;
+        // 上流報酬：中流より上（堰2つ以上）の産卵床/孵化場は秋に稚魚+1、最上流は春も+1
+        if((t==="spawn"||t==="hatch")&&site.path.length>=2&&season==="autumn"){ g.fry=(g.fry||0)+1; }
+        if((t==="spawn"||t==="hatch")&&site.path.length>=3&&season==="spring"){ g.fry=(g.fry||0)+1; }
+      }
+    });
+    gain(st.players[p].res,g);
+    let extra="";
+    if(buildingGain===0){ st.players[p].labor++; extra=" ＋✋労力"; }
+    msgs.push(`${SEASONS[season].icon} ${st.players[p].name} 生産 ${resText(g)}${extra}`);
+  }
+  st.players.forEach(pl=>{pl.builds=0;pl.fishways=0;pl.offers=0;pl.smokeUsed=false;pl.marketUsed=0;});
+  const start=(st.round-1)%st.numPlayers;
+  st.order=Array.from({length:st.numPlayers},(_,i)=>(start+i)%st.numPlayers);
+  st.orderPos=0; st.turn=st.order[0];
+  return msgs;
+}
+function buildOnSite(st,p,siteId,type){
+  const site=st.sites.find(s=>s.id===siteId);
+  if(!site||site.building) return {ok:false,why:"建てられません"};
+  const b=BUILDINGS[type];
+  const owned=st.sites.filter(x=>x.building&&x.building.owner===p&&x.building.type===type).length;
+  if(owned>=BUILDING_CAPS[type]) return {ok:false,why:b.name+"は"+BUILDING_CAPS[type]+"棟まで"};
+  if(!canPay(st.players[p].res,b.cost)) return {ok:false,why:"資源が足りません"};
+  if(st.players[p].builds>=1) return {ok:false,why:"建物は1手番1つまで"};
+  pay(st.players[p].res,b.cost);
+  site.building={type,owner:p}; st.players[p].builds++;
+  return {ok:true,msg:`${b.icon} ${st.players[p].name}が${b.name}を建てた`};
+}
+function buildFishway(st,p,weirId){
+  const w=weirById(st,weirId);
+  if(!w||w.owner!==null) return {ok:false,why:"もう魚道があります"};
+  if(!canPay(st.players[p].res,FISHWAY_COST)) return {ok:false,why:"資源が足りません"};
+  if(st.players[p].fishways>=1) return {ok:false,why:"魚道は1手番1つまで"};
+  pay(st.players[p].res,FISHWAY_COST);
+  w.owner=p; st.players[p].fishways++;
+  return {ok:true,msg:`🪜 ${st.players[p].name}が${w.name}に魚道を作った！`};
+}
+function marketLimit(st){ return st.numPlayers===2?2:1; }
+function marketTrade(st,p,giveRes,getRes){
+  if((st.players[p].marketUsed||0)>=marketLimit(st)) return {ok:false,why:"市場は1手番"+marketLimit(st)+"回まで"};
+  const rate=marketRate(st,p);
+  if(giveRes===getRes) return {ok:false,why:"同じ資源です"};
+  if(st.players[p].res[giveRes]<rate) return {ok:false,why:RES_INFO[giveRes].icon+"が"+rate+"つ必要"};
+  st.players[p].res[giveRes]-=rate; st.players[p].res[getRes]++; st.players[p].marketUsed++;
+  return {ok:true,msg:`🏪 ${st.players[p].name} 市場 ${RES_INFO[giveRes].icon}${rate}→${RES_INFO[getRes].icon}1`};
+}
+function laborExchange(st,p,getRes){
+  if(st.round===1) return {ok:false,why:"労力の交換は2ラウンド目から"};
+  if(st.players[p].labor<2) return {ok:false,why:"労力2枚で交換できます"};
+  st.players[p].labor-=2; st.players[p].res[getRes]++;
+  return {ok:true,msg:`✋ ${st.players[p].name} 労力2→${RES_INFO[getRes].icon}1`};
+}
+function smokeConvert(st,p,giveRes,getRes){
+  if(!hasBuilding(st,p,"smoke")) return {ok:false,why:"燻製小屋がありません"};
+  if(st.players[p].smokeUsed) return {ok:false,why:"変換は1手番1回まで"};
+  if(giveRes==="fry"||getRes==="fry"||giveRes===getRes) return {ok:false,why:"🪵🪨💧の2→1変換です"};
+  if(st.players[p].res[giveRes]<2) return {ok:false,why:RES_INFO[giveRes].icon+"が2つ必要"};
+  st.players[p].res[giveRes]-=2; st.players[p].res[getRes]++; st.players[p].smokeUsed=true;
+  return {ok:true,msg:`♨️ ${st.players[p].name} 燻製 ${RES_INFO[giveRes].icon}2→${RES_INFO[getRes].icon}1`};
+}
+/* 資源の主観価値：少ない・次に欲しいものほど高い */
+function resWeights(st,p){
+  const w={}; const res=st.players[p].res;
+  RES.forEach(k=>{ w[k]=1+(res[k]===0?0.5:res[k]===1?0.25:res[k]>=4?-0.2:0); });
+  // 次に建てたいものに必要な資源を少し重く（上限1.75で圧縮）
+  const targets=[FISHWAY_COST,BUILDINGS.spawn.cost,BUILDINGS.hatch.cost,BUILDINGS.smoke.cost];
+  targets.forEach(cost=>{ RES.forEach(k=>{ if(cost[k]&&(res[k]||0)<cost[k]) w[k]+=0.25; }); });
+  RES.forEach(k=>{ w[k]=Math.min(1.75,Math.max(0.7,w[k])); });
+  return w;
+}
+function bundleValue(w,b){ return RES.reduce((s,k)=>s+(b[k]||0)*w[k],0); }
+/* give=相手が受け取る, want=相手が払う。proposer=提示した人 */
+function evaluateOffer(st,responder,give,want,proposer){
+  if(!canPay(st.players[responder].res,want)) return {result:"reject",why:"持っていません"};
+  if(totalRes(give)===0||totalRes(want)===0) return {result:"reject",why:"提示が空です"};
+  // 個数比の上限：払う個数は受け取る個数+1まで、3個払う提示は受け取2個以上必須（1:3悪用防止）
+  if(totalRes(want)>totalRes(give)+1) return {result:"reject",why:"個数が釣り合わない"};
+  if(totalRes(want)>=3&&totalRes(give)<2) return {result:"reject",why:"個数が釣り合わない"};
+  const w=resWeights(st,responder);
+  const gv=bundleValue(w,give), wv=bundleValue(w,want);
+  // 首位・あと少しで勝つ相手には割増要求（キングメーカー防止）
+  let need=1.0;
+  if(proposer!==undefined&&proposer!==null){
+    const ps=score(st,proposer), rs=score(st,responder);
+    if(ps>=8||ps>=rs+2) need=1.9;
+  }
+  // 個数で不利な交換（払う方が多い）は、価値で大きく上回るときだけ受諾
+  const countNeed=totalRes(want)>totalRes(give)?1.6:1.0;
+  if(gv>=wv*Math.max(need,countNeed)) return {result:"accept"};
+  if(gv>=wv*0.6){
+    // 対案：上乗せ要求（ただし個数比の常識範囲内）。無理なら払う側を1つ減らす
+    if(totalRes(give)+1<=3&&totalRes(want)<=totalRes(give)+2){
+      const counterGive={...give};
+      const extra=RES.filter(k=>!want[k]).sort((a,b)=>w[b]-w[a])[0];
+      counterGive[extra]=(counterGive[extra]||0)+1;
+      return {result:"counter",counter:{give:counterGive,want:{...want}}};
+    }
+    if(totalRes(want)>=2){
+      const counterWant={...want};
+      const drop=RES.filter(k=>counterWant[k]).sort((a,b)=>w[b]-w[a])[0];
+      counterWant[drop]--; if(!counterWant[drop]) delete counterWant[drop];
+      return {result:"counter",counter:{give:{...give},want:counterWant}};
+    }
+  }
+  return {result:"reject",why:"割に合わない"};
+}
+function applyTrade(st,a,b,aGive,bGive){ // aGive:a→b, bGive:b→a
+  if(!canPay(st.players[a].res,aGive)||!canPay(st.players[b].res,bGive)) return false;
+  pay(st.players[a].res,aGive); gain(st.players[b].res,aGive);
+  pay(st.players[b].res,bGive); gain(st.players[a].res,bGive);
+  return true;
+}
+/* 遡上料を下げる交渉：offer資源を払って料率-1 */
+function usesFishwayOf(st,payer,owner){
+  return st.sites.some(site=>site.building&&site.building.owner===payer&&
+    BUILDINGS[site.building.type].needsRiver&&pathOwners(st,site,payer).includes(owner));
+}
+function feeDealPrice(st,payer,owner){
+  const fee=st.fees[payer][owner]??1;
+  const left=st.maxRounds-st.round+1;
+  if(fee>=2) return 3;
+  return left>=3?2:1;
+}
+function evaluateFeeOffer(st,payer,owner,offer){
+  if((st.fees[payer][owner]??1)<=0) return {result:"reject",why:"もう遡上料は0です"};
+  if(!usesFishwayOf(st,payer,owner)) return {result:"reject",why:"相手の魚道を使っていません"};
+  const price=feeDealPrice(st,payer,owner);
+  if(totalRes(offer)>=price) return {result:"accept"};
+  if(totalRes(offer)>=1){
+    const c={...offer};
+    let need=price-totalRes(offer);
+    const order=RES.filter(k=>!c[k]).concat(RES.filter(k=>c[k]));
+    for(const k of order){ if(need<=0)break; c[k]=(c[k]||0)+1; need--; }
+    return {result:"counter",counterOffer:c};
+  }
+  return {result:"reject",why:"提示が空です"};
+}
+function applyFeeDeal(st,payer,owner,offer){
+  if(!canPay(st.players[payer].res,offer)) return false;
+  if((st.fees[payer][owner]??1)<=0) return false;
+  pay(st.players[payer].res,offer); gain(st.players[owner].res,offer);
+  st.fees[payer][owner]=Math.max(0,(st.fees[payer][owner]??1)-1);
+  return true;
+}
+/* ---- CPU ---- */
+function cpuTargetMissing(st,p){
+  // 一番近い建設目標と不足
+  const cands=[{cost:FISHWAY_COST},{cost:BUILDINGS.spawn.cost},{cost:BUILDINGS.hatch.cost},
+               {cost:BUILDINGS.smoke.cost},{cost:BUILDINGS.ferry.cost}];
+  let best=null;
+  cands.forEach(c=>{
+    const miss={}; let n=0;
+    RES.forEach(k=>{ const d=(c.cost[k]||0)-st.players[p].res[k]; if(d>0){miss[k]=d;n+=d;} });
+    if(!best||n<best.n) best={miss,n,cost:c.cost};
+  });
+  return best;
+}
+function cpuMaybeOfferToHuman(st,p){
+  if(st.players[p].offers>=1) return null;
+  // 人間へ遡上料交渉：人間の魚道を使っていて料率が残り、払える余りがあるとき
+  if((st.fees[p][0]??1)>=1&&usesFishwayOf(st,p,0)){
+    const price=feeDealPrice(st,p,0);
+    const surplus=RES.filter(k=>st.players[p].res[k]>=3).sort((a,b)=>st.players[p].res[b]-st.players[p].res[a])[0];
+    if(surplus&&st.players[p].res[surplus]>=price&&totalRes(st.players[p].res)>=price+3&&rngNext(st)<0.7){
+      st.players[p].offers++;
+      return {type:"fee",from:p,offer:{[surplus]:price}};
+    }
+  }
+  // CPU→人間オファー：不足1種を、余り1種と交換したいとき（確率つき）
+  const t=cpuTargetMissing(st,p);
+  const missKeys=RES.filter(k=>t.miss[k]);
+  if(missKeys.length!==1) return null;
+  const want=missKeys[0];
+  const surplus=RES.filter(k=>k!==want&&st.players[p].res[k]>=2)
+                   .sort((a,b)=>st.players[p].res[b]-st.players[p].res[a])[0];
+  if(!surplus) return null;
+  if(st.players[0].res[want]<1) return null;
+  if(rngNext(st)<0.35) return null;
+  st.players[p].offers++;
+  return {type:"res",from:p,give:{[surplus]:1},want:{[want]:1}}; // give=人間が受け取る
+}
+function cpuBuildChoice(st,p){
+  const res=st.players[p].res; const options=[];
+  const lastRound=st.round>=st.maxRounds;
+  const myScore=score(st,p);
+  // 魚道
+  if(st.players[p].fishways<1&&canPay(res,FISHWAY_COST)){
+    st.weirs.forEach(w=>{
+      if(w.owner!==null) return;
+      if(!w.downstream.every(id=>weirById(st,id).owner!==null)) return; // 下流が先
+      let v=(w.id==="W2"?6.5:5.5), unlocksOwn=0;
+      st.sites.forEach(site=>{
+        if(!site.path.includes(w.id)) return;
+        const missing=missingWeirs(st,site);
+        if(site.building&&site.building.owner===p&&BUILDINGS[site.building.type].needsRiver&&!siteConnected(st,site)){
+          v+=missing.length===1?8:2; if(missing.length===1)unlocksOwn++;
+        }
+        else if(!site.building&&missing.length===1) v+=0.9; // 開く空き地点
+        else if(site.building&&site.building.owner!==p&&BUILDINGS[site.building.type].needsRiver) v+=0.8; // 遡上料
+      });
+      if(st.weirs.filter(x=>x.owner===p).length===1) v+=2.5; // 魚道ボーナス狙い
+      if(lastRound&&unlocksOwn===0) v=0; // 終盤は得点にならない魚道を建てない
+      options.push({kind:"fishway",id:w.id,value:v+rngNext(st)*1.2});
+    });
+  }
+  // 建物
+  if(st.players[p].builds<1) st.sites.filter(s2=>!s2.building).forEach(site=>{
+    const conn=siteConnected(st,site);
+    const missing=missingWeirs(st,site);
+    [["spawn",12],["hatch",12.5],["smoke",5.8],["ferry",5.6]].forEach(([type,base])=>{
+      if(!canPay(res,BUILDINGS[type].cost)) return;
+      const owned=st.sites.filter(x=>x.building&&x.building.owner===p&&x.building.type===type).length;
+      if(owned>=BUILDING_CAPS[type]) return;
+      let v=base;
+      if(BUILDINGS[type].needsRiver){
+        if(conn) v=base-site.path.length*0.35; // 低地優先（上流は報酬がある分だけ少し許容）
+        else if(missing.length===1){
+          // 先行投資：同じ手番に魚道でつなげるなら高評価、そうでなければ中評価
+          const w=weirById(st,missing[0]);
+          const canCombo=st.players[p].fishways<1&&
+            RES.every(k=>res[k]>=(BUILDINGS[type].cost[k]||0)+(FISHWAY_COST[k]||0));
+          v=canCombo?11:6.5;
+        } else v=2.5; // 堰2つ以上切れた場所には建てない
+      }
+      if(type==="ferry"&&site.path.length>=2) v=0; // 上流の一等地に0点渡し場を建てない
+      if(type==="smoke") v=base-site.path.length*1.2;
+      if(lastRound||myScore>=8){ // 終盤は得点優先
+        if(BUILDINGS[type].pt===0) v=0;
+        else if(BUILDINGS[type].needsRiver&&!conn&&missing.length>=1) v=Math.min(v,4);
+        else v+=3;
+      }
+      options.push({kind:"site",id:site.id,type,value:v+rngNext(st)*1.2});
+    });
+  });
+  options.sort((a,b)=>b.value-a.value);
+  return options[0]&&options[0].value>=5.5?options[0]:null;
+}
+function cpuExecute(st,p){
+  const msgs=[]; const pl=st.players[p];
+  // 遡上料交渉（CPU相手。人間相手は cpuMaybeOfferToHuman で提示）
+  for(let o=0;o<st.numPlayers;o++){
+    if(o===p||o===0) continue;
+    if((st.fees[p][o]??1)>=1&&usesFishwayOf(st,p,o)){
+      const price=feeDealPrice(st,p,o);
+      const surplus=RES.filter(k=>pl.res[k]>=price+1).sort((a,b)=>pl.res[b]-pl.res[a])[0];
+      if(surplus&&totalRes(pl.res)>=price+3){
+        const offer={[surplus]:price};
+        if(evaluateFeeOffer(st,p,o,offer).result==="accept"&&applyFeeDeal(st,p,o,offer))
+          msgs.push(`🤝 ${pl.name}は${st.players[o].name}と交渉し遡上料を下げた（${resText(offer)}）`);
+      }
+    }
+  }
+  for(let step=0;step<8&&(pl.builds<1||pl.fishways<1);step++){
+    const choice=cpuBuildChoice(st,p);
+    if(choice){
+      const r=choice.kind==="fishway"?buildFishway(st,p,choice.id):buildOnSite(st,p,choice.id,choice.type);
+      if(r.ok){ msgs.push(r.msg); continue; }
+    }
+    // 建てられない→不足を補う：労力→燻製→市場→CPU間交渉
+    const t=cpuTargetMissing(st,p);
+    const missKey=RES.find(k=>t.miss[k]);
+    if(!missKey) break;
+    let did=false;
+    if(pl.labor>=2){ const r=laborExchange(st,p,missKey); if(r.ok){msgs.push(r.msg);did=true;} }
+    if(!did&&missKey!=="fry"&&hasBuilding(st,p,"smoke")&&!pl.smokeUsed){
+      const surplus=RES.filter(k=>k!=="fry"&&k!==missKey&&pl.res[k]>=2)
+                       .sort((a,b)=>pl.res[b]-pl.res[a])[0];
+      if(surplus){ const r=smokeConvert(st,p,surplus,missKey); if(r.ok){msgs.push(r.msg);did=true;} }
+    }
+    if(!did&&(pl.marketUsed||0)<marketLimit(st)){
+      const rate=marketRate(st,p);
+      const surplus=RES.filter(k=>k!==missKey&&pl.res[k]>=rate&&
+          (pl.res[k]-(t.cost[k]||0)>=rate||pl.res[k]>=rate+2))
+        .sort((a,b)=>pl.res[b]-pl.res[a])[0];
+      if(surplus){ const r=marketTrade(st,p,surplus,missKey); if(r.ok){msgs.push(r.msg);did=true;} }
+    }
+    if(!did&&pl.offers<2){
+      const surplus=RES.filter(k=>k!==missKey&&pl.res[k]>=2).sort((a,b)=>pl.res[b]-pl.res[a])[0];
+      if(surplus){
+        for(let o=0;o<st.numPlayers&&!did;o++){
+          if(o===p||o===0) continue;
+          if(st.players[o].res[missKey]<1) continue;
+          pl.offers++;
+          const ev=evaluateOffer(st,o,{[surplus]:1},{[missKey]:1},p);
+          if(ev.result==="accept"&&applyTrade(st,p,o,{[surplus]:1},{[missKey]:1})){
+            msgs.push(`🤝 ${pl.name}⇄${st.players[o].name} ${RES_INFO[surplus].icon}1⇄${RES_INFO[missKey].icon}1`);
+            did=true;
+          }
+        }
+      }
+    }
+    if(!did) break;
+  }
+  if(msgs.length===0) msgs.push(`💤 ${pl.name}は様子を見た`);
+  return msgs;
+}
+function tieKey(st,p){
+  const connected=st.sites.filter(site=>site.building&&site.building.owner===p&&facilityActive(st,site)).length;
+  const fishways=st.weirs.filter(w=>w.owner===p).length;
+  return [score(st,p),connected,fishways,-totalRes(st.players[p].res)];
+}
+function checkGameEnd(st){
+  const scores=st.players.map((_,i)=>score(st,i));
+  const someone10=scores.some(s=>s>=10);
+  if(someone10||st.round>=st.maxRounds){
+    let best=0;
+    for(let i=1;i<st.numPlayers;i++){
+      const a=tieKey(st,i),b=tieKey(st,best);
+      for(let k=0;k<a.length;k++){ if(a[k]!==b[k]){ if(a[k]>b[k]) best=i; break; } }
+    }
+    st.winner=best; st.phase="end";
+    return true;
+  }
+  return false;
+}
+if(typeof module!=="undefined"&&module.exports){
+  module.exports={createGame,startRound,score,siteConnected,missingWeirs,facilityActive,
+    buildOnSite,buildFishway,marketTrade,laborExchange,smokeConvert,evaluateOffer,applyTrade,
+    evaluateFeeOffer,applyFeeDeal,usesFishwayOf,feeDealPrice,marketLimit,BUILDING_CAPS,cpuExecute,cpuMaybeOfferToHuman,checkGameEnd,tieKey,marketRate,
+    BUILDINGS,FISHWAY_COST,RES,totalRes,canPay};
+}
+/* ================= UI ================= */
+if(typeof document!=="undefined"){
+const $=id=>document.getElementById(id);
+let G=null, playerCount=4, busy=false, soundOn=true, gameGen=0, inGame=false, portPaused=false;
+try{ soundOn=localStorage.getItem("sake-sound")!=="off"; }catch(e){}
+
+/* ---- 音 ---- */
+let AC=null,master=null,bgmTimer=null,bgmStep=0,voices=0;
+function audioInit(){
+  if(AC) { if(AC.state==="suspended") AC.resume(); return; }
+  try{
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    const comp=AC.createDynamicsCompressor();
+    comp.threshold.value=-18; comp.ratio.value=6;
+    master=AC.createGain(); master.gain.value=0.5;
+    master.connect(comp); comp.connect(AC.destination);
+  }catch(e){}
+}
+function tone(freq,dur,type,vol,when){
+  if(!AC||!soundOn||voices>8) return;
+  const t=AC.currentTime+(when||0);
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.type=type||"sine"; o.frequency.value=freq;
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(vol||0.12,t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(master); voices++;
+  o.onended=()=>voices--;
+  o.start(t); o.stop(t+dur+0.05);
+}
+const PENTA=[261.63,293.66,329.63,392,440,523.25,587.33,659.25];
+const MELODY=[0,2,4,5,4,2,1,2, 0,2,4,7,5,4,2,1, 0,2,4,5,4,2,1,0, -1,-1,2,1,0,-1,-1,-1];
+function bgmTick(){
+  if(!soundOn||!AC) return;
+  const n=MELODY[bgmStep%MELODY.length];
+  if(n>=0) tone(PENTA[n],1.1,"triangle",0.055);
+  if(bgmStep%8===0) tone(130.81,2.2,"sine",0.05);
+  if(bgmStep%8===4) tone(196,2.2,"sine",0.04);
+  bgmStep++;
+}
+function bgmStart(){ if(!soundOn)return; audioInit(); if(bgmTimer||!AC)return; bgmTick(); bgmTimer=setInterval(bgmTick,620); }
+function bgmStop(){ if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null;} }
+function se(kind){
+  if(!soundOn) return; audioInit(); if(!AC) return;
+  if(kind==="tap") tone(660,0.12,"sine",0.06);
+  if(kind==="build"){ tone(392,0.25,"triangle",0.12); tone(523.25,0.35,"triangle",0.12,0.09); tone(659.25,0.5,"triangle",0.1,0.18); }
+  if(kind==="coin"){ tone(880,0.15,"sine",0.09); tone(1174.66,0.3,"sine",0.09,0.08); }
+  if(kind==="bad") tone(196,0.3,"sine",0.09);
+  if(kind==="splash"){ tone(523.25,0.2,"sine",0.07); tone(392,0.3,"sine",0.07,0.1); }
+  if(kind==="win"){ [0,2,4,7].forEach((n,i)=>tone(PENTA[n],0.7,"triangle",0.13,i*0.16)); }
+}
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) bgmStop(); }); // 復帰時は自動再開せず、次のタップで
+function setSound(on){
+  soundOn=on;
+  try{ localStorage.setItem("sake-sound",on?"on":"off"); }catch(e){}
+  $("soundBtn").textContent=on?"🔊":"🔇";
+  $("titleSoundBtn").textContent=on?"🔊 音：オン":"🔇 音：オフ";
+  if(on&&inGame&&G&&G.phase==="play") bgmStart(); else if(!on) bgmStop();
+}
+
+/* ---- 描画 ---- */
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function pushLog(msgs){
+  (Array.isArray(msgs)?msgs:[msgs]).forEach(m=>G.log.unshift(m));
+  G.log=G.log.slice(0,30);
+}
+let toastTimer=null;
+function toast(msg){
+  const t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),1900);
+}
+function boardSVG(){
+  let s="";
+  // 森と丘
+  s+=`<ellipse cx="52" cy="34" rx="58" ry="30" fill="#a9bd7a"/><ellipse cx="348" cy="34" rx="58" ry="30" fill="#a9bd7a"/>`;
+  s+=`<ellipse cx="200" cy="16" rx="70" ry="24" fill="#b7c98c"/>`;
+  const trees=[[36,150],[60,250],[30,300],[66,430],[364,150],[340,250],[370,300],[334,430],[52,478],[348,478],[36,196],[364,196]];
+  trees.forEach(([x,y])=>{
+    s+=`<g><rect x="${x-2}" y="${y+8}" width="4" height="8" fill="#8a5a30"/>
+        <path d="M${x} ${y-16} L${x+11} ${y+10} L${x-11} ${y+10} Z" fill="#4e7d3a"/>
+        <path d="M${x} ${y-8} L${x+8} ${y+8} L${x-8} ${y+8} Z" fill="#5d8f47"/></g>`;
+  });
+  // 海
+  s+=`<path d="M0 502 Q100 488 200 500 T400 498 L400 540 L0 540 Z" fill="#4d93ad"/>`;
+  s+=`<path d="M20 518 q14-7 28 0 t28 0 M180 524 q14-7 28 0 t28 0 M300 516 q14-7 28 0 t28 0" stroke="#dff2f7" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  s+=`<text x="356" y="530" font-size="17" font-weight="800" fill="#eaf7fb">海</text>`;
+  s+=`<text x="200" y="34" font-size="14" font-weight="800" fill="#5d7040" text-anchor="middle">上流 ▲</text>`;
+  // 川（縁→水→流れ）
+  const rivers=[
+    "M200 512 C192 462 214 402 200 336 C187 272 214 206 200 140 C193 100 204 62 200 26",
+    "M26 52 C74 104 126 154 186 208",
+    "M374 52 C326 104 274 154 214 208"
+  ];
+  rivers.forEach((d,i)=>{
+    s+=`<path d="${d}" stroke="#c9b183" stroke-width="${i?30:44}" fill="none" stroke-linecap="round"/>`;
+    s+=`<path d="${d}" stroke="#4fa3b5" stroke-width="${i?21:34}" fill="none" stroke-linecap="round"/>`;
+    s+=`<path class="flow" d="${d}" stroke="#cdeef5" stroke-width="${i?6:10}" fill="none" stroke-linecap="round" stroke-dasharray="14 22" opacity=".75"/>`;
+  });
+  // 遡上の矢印
+  [[200,462],[200,262],[200,72]].forEach(([x,y])=>{
+    s+=`<path d="M${x} ${y-12} L${x+8} ${y+4} L${x+3} ${y+4} L${x+3} ${y+12} L${x-3} ${y+12} L${x-3} ${y+4} L${x-8} ${y+4} Z" fill="#ffffffcc"/>`;
+  });
+  // 鮭（大きく、上流を向く）
+  [[188,448,-14],[214,196,10],[76,100,-42],[324,100,42]].forEach(([x,y,r])=>{
+    s+=`<g transform="translate(${x} ${y}) rotate(${r})">
+      <path d="M0 -26 C9 -14 10 6 4 20 L13 32 L0 27 L-13 32 L-4 20 C-10 6 -9 -14 0 -26 Z"
+        fill="#e88a7a" stroke="#c25e4e" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M0 -26 C5 -16 6 2 2 16 L0 20 L-2 16 C-6 2 -5 -16 0 -26 Z" fill="#f4b8a8"/>
+      <circle cx="-3.5" cy="-17" r="2.2" fill="#3d2c1e"/><circle cx="3.5" cy="-17" r="2.2" fill="#3d2c1e"/>
+    </g>`;
+  });
+  // 堰と魚道
+  G.weirs.forEach(w=>{
+    const horiz=w.id.startsWith("W")&&w.id.length===2;
+    const ang=w.id==="WL"?38:w.id==="WR"?-38:0;
+    const owner=w.owner;
+    const col=owner===null?"#9b7b52":owner===-1?"#7d9b76":G.players[owner].color;
+    s+=`<g data-weir="${w.id}" style="cursor:pointer">
+      <circle cx="${w.x}" cy="${w.y}" r="32" fill="transparent"/>
+      <g transform="rotate(${ang} ${w.x} ${w.y})">
+        <rect x="${w.x-30}" y="${w.y-6}" width="60" height="12" rx="5" fill="#a97c50" stroke="#7c5527" stroke-width="2"/>
+        <path d="M${w.x-20} ${w.y-6} v12 M${w.x-7} ${w.y-6} v12 M${w.x+7} ${w.y-6} v12 M${w.x+20} ${w.y-6} v12" stroke="#7c5527" stroke-width="2"/>
+      </g>`;
+    if(owner!==null){
+      // 魚道：階段
+      s+=`<g transform="rotate(${ang} ${w.x} ${w.y})">
+        <path d="M${w.x+16} ${w.y+16} h14 v-8 h-14 Z M${w.x+16} ${w.y+8} h10 v-8 h-10 Z M${w.x+16} ${w.y} h6 v-8 h-6 Z"
+          fill="#cfe8ee" stroke="${col}" stroke-width="3" stroke-linejoin="round"/></g>
+        <circle cx="${w.x+34}" cy="${w.y-14}" r="10" fill="${col}" stroke="#fff" stroke-width="2.5"/>
+        <text x="${w.x+34}" y="${w.y-9}" font-size="11" text-anchor="middle">🪜</text>`;
+    }else{
+      s+=`<circle cx="${w.x+34}" cy="${w.y-14}" r="11" fill="#fff8ea" stroke="#c8552e" stroke-width="2.5" stroke-dasharray="4 3"/>
+          <text x="${w.x+34}" y="${w.y-8}" font-size="14" font-weight="800" fill="#c8552e" text-anchor="middle">?</text>`;
+    }
+    s+=`</g>`;
+  });
+  // 建設地点
+  G.sites.forEach(site=>{
+    const b=site.building;
+    s+=`<g data-site="${site.id}" style="cursor:pointer"><circle cx="${site.x}" cy="${site.y}" r="34" fill="transparent"/>`;
+    if(!b){
+      const conn=siteConnected(G,site);
+      if(conn){
+        s+=`<circle cx="${site.x}" cy="${site.y}" r="18" fill="#fff8ea" stroke="#d9a441" stroke-width="3.5" stroke-dasharray="6 4"/>
+            <text x="${site.x}" y="${site.y+7}" font-size="19" font-weight="800" fill="#c99327" text-anchor="middle">＋</text>`;
+      }else{
+        s+=`<circle cx="${site.x}" cy="${site.y}" r="16" fill="#f3e8d2" stroke="#c9b48c" stroke-width="2" stroke-dasharray="4 5" opacity=".75"/>
+            <text x="${site.x}" y="${site.y+6}" font-size="15" font-weight="800" fill="#bfa87e" text-anchor="middle">＋</text>`;
+      }
+    }else{
+      const info=BUILDINGS[b.type], owner=G.players[b.owner];
+      const active=facilityActive(G,site);
+      const cut=info.needsRiver&&!active;
+      const op=cut?' opacity=".45"':'';
+      if(b.type==="spawn"){
+        s+=`<g${op}><ellipse cx="${site.x}" cy="${site.y+6}" rx="20" ry="13" fill="#d8c9a8" stroke="${owner.color}" stroke-width="3.5"/>
+          <circle cx="${site.x-7}" cy="${site.y+2}" r="5.5" fill="#f2a65a" stroke="#c97b2e" stroke-width="1.5"/>
+          <circle cx="${site.x+4}" cy="${site.y-2}" r="5.5" fill="#f7b977" stroke="#c97b2e" stroke-width="1.5"/>
+          <circle cx="${site.x+9}" cy="${site.y+7}" r="5" fill="#f2a65a" stroke="#c97b2e" stroke-width="1.5"/></g>`;
+      }else if(b.type==="ferry"){
+        s+=`<g${op}><path d="M${site.x-18} ${site.y+8} L${site.x+18} ${site.y+8} L${site.x+11} ${site.y+17} L${site.x-11} ${site.y+17} Z"
+            fill="#a97c50" stroke="${owner.color}" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M${site.x} ${site.y+6} L${site.x} ${site.y-18} L${site.x+14} ${site.y+6} Z" fill="#fff8ea" stroke="${owner.color}" stroke-width="2.5" stroke-linejoin="round"/></g>`;
+      }else{
+        s+=`<g${op}><rect x="${site.x-15}" y="${site.y-2}" width="30" height="20" rx="3" fill="#fff3da" stroke="${owner.color}" stroke-width="3"/>
+          <path d="M${site.x-19} ${site.y-1} L${site.x} ${site.y-19} L${site.x+19} ${site.y-1} Z"
+            fill="${owner.color}" stroke="#00000022" stroke-width="1.5" stroke-linejoin="round"/>
+          <text x="${site.x}" y="${site.y+13}" font-size="13" text-anchor="middle">${b.type==="smoke"?"♨️":"🐟"}</text>
+          ${b.type==="smoke"?`<path d="M${site.x+11} ${site.y-20} q5 -6 0 -12 q-4 -5 1 -10" stroke="#b8a88e" stroke-width="3" fill="none" stroke-linecap="round"/>`:""}
+        </g>`;
+      }
+      if(cut){
+        s+=`<circle cx="${site.x+17}" cy="${site.y-17}" r="10" fill="#c0392b" stroke="#fff" stroke-width="2.5"/>
+            <text x="${site.x+17}" y="${site.y-12}" font-size="11" font-weight="800" fill="#fff" text-anchor="middle">切</text>
+            <text x="${site.x}" y="${site.y+34}" font-size="10.5" font-weight="800" fill="#a33" text-anchor="middle">遡上なし・0点</text>`;
+      }else if(info.pt>0){
+        s+=`<circle cx="${site.x+17}" cy="${site.y-17}" r="10" fill="#c8552e" stroke="#fff" stroke-width="2.5"/>
+            <text x="${site.x+17}" y="${site.y-12}" font-size="11" font-weight="800" fill="#fff" text-anchor="middle">${info.pt}</text>`;
+      }
+    }
+    s+=`</g>`;
+  });
+  return s;
+}
+function render(){
+  if(!G) return;
+  $("board").innerHTML=boardSVG();
+  const fc=[0,1,2].map(i=>{
+    const key=G.forecast[Math.min(G.round-1+i,G.forecast.length-1)];
+    const s=SEASONS[key];
+    return `<div class="fc${i===0?" now":""}"><div class="s">${s.icon}${s.name}</div>
+      <div class="t">${i===0?"今":i+"R先"} ${s.baseLabel}</div></div>`;
+  }).join("");
+  $("forecast").innerHTML=fc;
+  $("roundLbl").textContent=`${G.round}/${G.maxRounds}R`;
+  $("scores").innerHTML=G.players.map((p,i)=>`
+    <div class="chip${G.turn===i&&G.phase==="play"?" turn":""}">
+      <div class="nm"><span style="color:${p.color};font-size:14px">${p.shape}</span> ${esc(p.name)}
+        <span class="pt">${score(G,i)}点</span></div>
+      <div class="rs">🪵${p.res.wood} 🪨${p.res.stone} 💧${p.res.water} 🐟${p.res.fry} ✋${p.labor}</div>
+    </div>`).join("");
+  const me=G.players[0];
+  $("myRes").innerHTML=RES.map(k=>`
+    <div class="res"><div class="ic">${RES_INFO[k].icon}</div>
+    <div class="n">${me.res[k]}</div><div class="lb">${RES_INFO[k].name}</div></div>`).join("");
+  const myTurn=G.phase==="play"&&G.turn===0&&!busy;
+  $("hint").textContent =
+    G.phase==="end" ? "おしまい！" :
+    busy||G.turn!==0 ? `${G.players[G.turn].name}の番…` :
+    `地点＝建てる／堰＝魚道`;
+  $("tradeBtn").disabled=!myTurn||me.offers>=2;
+  $("tradeSub").textContent=`あと${Math.max(0,2-me.offers)}回`;
+  $("marketBtn").disabled=!myTurn||(me.marketUsed||0)>=marketLimit(G);
+  $("marketSub").textContent=marketRate(G,0)+"→1 あと"+Math.max(0,marketLimit(G)-(me.marketUsed||0))+"回";
+  $("laborBtn").disabled=!myTurn||me.labor<2||G.round===1;
+  $("laborSub").textContent=G.round===1?me.labor+"枚・2Rから":me.labor+"枚（2→1）";
+  $("endBtn").disabled=!myTurn;
+  $("log").innerHTML=G.log.slice(0,3).map(m=>`<div>${esc(m)}</div>`).join("");
+}
+/* ---- シート ---- */
+function showSheet(html){ $("sheetCard").innerHTML=html; $("sheetOv").classList.add("show"); }
+function hideSheet(){ $("sheetOv").classList.remove("show"); }
+$("sheetOv").addEventListener("click",e=>{ if(e.target===$("sheetOv")&&sheetDismissable) hideSheet(); });
+let sheetDismissable=true;
+function myTurnGuard(){ return G&&G.phase==="play"&&G.turn===0&&!busy; }
+
+function openSiteSheet(siteId){
+  if(!myTurnGuard()) return;
+  const site=G.sites.find(s=>s.id===siteId);
+  if(site.building){
+    const b=BUILDINGS[site.building.type], o=G.players[site.building.owner];
+    const cut=b.needsRiver&&!facilityActive(G,site);
+    const miss=missingWeirs(G,site).map(id=>weirById(G,id).name).join("・");
+    showSheet(`<div style="font-size:42px">${b.icon}</div><h2>${b.name}</h2>
+      <p><span class="dot" style="background:${o.color}"></span>${esc(o.name)}の建物／${b.pt}点</p>
+      <p>${b.desc}</p>
+      ${cut?`<p style="color:#a33;font-weight:800">⚠️ 遡上が切れています（0点・生産なし）<br>${miss?esc(miss)+"に魚道が必要":"遡上料が未払い"}</p>`
+           :b.needsRiver?`<p style="color:#4e7d3a;font-weight:800">🐟 海までつながっています</p>`:""}
+      <button class="bigbtn" onclick="hideSheetUI()">とじる</button>`);
+    return;
+  }
+  const conn=siteConnected(G,site);
+  const miss=missingWeirs(G,site).map(id=>weirById(G,id).name).join("・");
+  const rows=Object.keys(BUILDINGS).map(type=>{
+    const b=BUILDINGS[type];
+    const owned=G.sites.filter(x=>x.building&&x.building.owner===0&&x.building.type===type).length;
+    const capped=owned>=BUILDING_CAPS[type];
+    const afford=canPay(G.players[0].res,b.cost)&&G.players[0].builds<1&&!capped;
+    const warn=(b.needsRiver&&!conn?`<br><span style="color:#a33;font-weight:800">⚠️ 今は遡上なし→0点</span>`:"")
+      +(capped?`<br><span style="color:#a33;font-weight:800">上限${BUILDING_CAPS[type]}棟に到達</span>`:"");
+    return `<button class="buildrow" ${afford?"":"disabled"} data-build="${type}">
+      <span class="bi">${b.icon}</span>
+      <span><span class="bt">${b.name}（${b.pt}点）</span><br><span class="bd">${b.desc}${warn}</span></span>
+      <span class="bc">${costText(b.cost)}</span></button>`;
+  }).join("");
+  showSheet(`<h2>ここに建てる？</h2>
+    <p>${conn?"🐟 海まで魚道がつながっています":`⚠️ ${esc(miss)}に魚道がありません`}</p>
+    ${rows}
+    <button class="bigbtn" onclick="hideSheetUI()">やめる</button>`);
+  $("sheetCard").querySelectorAll("[data-build]").forEach(btn=>{
+    btn.onclick=()=>{
+      const r=buildOnSite(G,0,siteId,btn.dataset.build);
+      if(r.ok){ pushLog(r.msg); se("build"); hideSheet(); render(); }
+      else { toast(r.why); se("bad"); }
+    };
+  });
+}
+function openWeirSheet(weirId){
+  if(!myTurnGuard()) return;
+  const w=weirById(G,weirId);
+  if(w.owner!==null){
+    const who=w.owner===-1?"漁協（無料）":G.players[w.owner].name;
+    const fee=w.owner>0?`あなたの遡上料：資源${G.fees[0][w.owner]}つ／R（交渉で下げられます）`:"";
+    showSheet(`<div style="font-size:42px">🪜</div><h2>${w.name}の魚道</h2>
+      <p>持ち主：${esc(who)}</p><p>${fee}</p>
+      <button class="bigbtn" onclick="hideSheetUI()">とじる</button>`);
+    return;
+  }
+  const afford=canPay(G.players[0].res,FISHWAY_COST)&&G.players[0].fishways<1;
+  const downOk=w.downstream.every(id=>weirById(G,id).owner!==null);
+  showSheet(`<div style="font-size:42px">🪜</div><h2>${w.name}に魚道</h2>
+    <p>鮭がここを越えられるようになります。<br>
+    他の人が使うと、毎Rあなたに遡上料が入ります。</p>
+    ${downOk?"":`<p style="color:#a33;font-weight:800">⚠️ 下流の堰に魚道がないと、まだ鮭は来ません</p>`}
+    <button class="bigbtn primary" id="buildFishwayBtn" ${afford?"":"disabled"}>建てる（${costText(FISHWAY_COST)}）</button>
+    <button class="bigbtn" onclick="hideSheetUI()">やめる</button>`);
+  $("buildFishwayBtn").onclick=()=>{
+    const r=buildFishway(G,0,weirId);
+    if(r.ok){ pushLog(r.msg); se("splash"); hideSheet(); render(); }
+    else { toast(r.why); se("bad"); }
+  };
+}
+window.hideSheetUI=()=>{ se("tap"); hideSheet(); };
+
+/* ---- 交渉 ---- */
+let tradeState=null;
+function openTrade(){
+  if(!myTurnGuard()) return;
+  tradeState={mode:"res",target:1,give:{},want:{}};
+  renderTrade();
+}
+function stepperRow(kind){
+  return RES.map(k=>`
+    <div style="text-align:center">
+      <div style="font-size:22px">${RES_INFO[k].icon}</div>
+      <div class="stepper">
+        <button data-step="${kind}:${k}:-1">−</button>
+        <span class="v">${tradeState[kind][k]||0}</span>
+        <button data-step="${kind}:${k}:1">＋</button>
+      </div>
+      <div style="font-size:10px;color:#8a6b45">持ち${G.players[0].res[k]}</div>
+    </div>`).join("");
+}
+function renderTrade(){
+  const targets=G.players.map((p,i)=>i===0?"":`
+    <button class="pick${tradeState.target===i?" sel":""}" data-target="${i}">
+      <span class="dot" style="background:${p.color}"></span>${esc(p.name)}
+      <small>${score(G,i)}点 🪵${p.res.wood}🪨${p.res.stone}💧${p.res.water}🐟${p.res.fry}</small></button>`).join("");
+  const feeInfo=tradeState.mode==="fee"
+    ? `<p>今の遡上料：資源<b>${G.fees[0][tradeState.target]}つ</b>／R → <b>${Math.max(0,G.fees[0][tradeState.target]-1)}つ</b>に下げてもらう</p>`:"";
+  showSheet(`<h2>🤝 交渉</h2>
+    <div class="seg">
+      <button data-mode="res" class="${tradeState.mode==="res"?"sel":""}">資源を交換</button>
+      <button data-mode="fee" class="${tradeState.mode==="fee"?"sel":""}">遡上料を下げる</button>
+    </div>
+    <div class="lbl">相手</div><div class="pickrow">${targets}</div>
+    ${feeInfo}
+    <div class="lbl">わたす</div><div class="pickrow">${stepperRow("give")}</div>
+    ${tradeState.mode==="res"?`<div class="lbl">ほしい</div><div class="pickrow">${stepperRow("want")}</div>`:""}
+    <button class="bigbtn primary" id="proposeBtn">提示する（あと${2-G.players[0].offers}回）</button>
+    <button class="bigbtn" onclick="hideSheetUI()">やめる</button>`);
+  $("sheetCard").querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{tradeState.mode=b.dataset.mode;se("tap");renderTrade();});
+  $("sheetCard").querySelectorAll("[data-target]").forEach(b=>b.onclick=()=>{tradeState.target=+b.dataset.target;se("tap");renderTrade();});
+  $("sheetCard").querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{
+    const [kind,k,d]=b.dataset.step.split(":");
+    const cur=tradeState[kind][k]||0;
+    let next=Math.max(0,Math.min(3,cur+ +d));
+    if(kind==="give") next=Math.min(next,G.players[0].res[k]);
+    if(next===0) delete tradeState[kind][k]; else tradeState[kind][k]=next;
+    se("tap"); renderTrade();
+  });
+  $("proposeBtn").onclick=proposeTrade;
+}
+function proposeTrade(){
+  if(G.players[0].offers>=2){ toast("交渉は1手番2回まで"); se("bad"); return; }
+  const {mode,target,give,want}=tradeState;
+  if(totalRes(give)===0){ toast("わたす資源を選んでね"); se("bad"); return; }
+  if(mode==="res"&&totalRes(want)===0){ toast("ほしい資源を選んでね"); se("bad"); return; }
+  if(mode==="fee"&&(G.fees[0][target]??1)<=0){ toast("もう遡上料は0です"); se("bad"); return; }
+  if(mode==="fee"&&!usesFishwayOf(G,0,target)){ toast("その人の魚道を使っていません"); se("bad"); return; }
+  G.players[0].offers++;
+  const name=G.players[target].name;
+  if(mode==="fee"){
+    const ev=evaluateFeeOffer(G,0,target,give);
+    if(ev.result==="accept"){
+      applyFeeDeal(G,0,target,give);
+      pushLog(`🤝 ${name}が承諾！遡上料が資源${G.fees[0][target]}つに`);
+      se("coin"); hideSheet(); render(); toast("交渉成立！");
+    }else if(ev.result==="counter"){
+      sheetDismissable=false;
+      showSheet(`<h2>🤔 ${esc(name)}の対案</h2>
+        <p>「${resText(ev.counterOffer)} なら下げるよ」</p>
+        <button class="bigbtn primary" id="acceptCounter">承諾する</button>
+        <button class="bigbtn" id="declineCounter">やめる</button>`);
+      $("acceptCounter").onclick=()=>{
+        sheetDismissable=true;
+        if(applyFeeDeal(G,0,target,ev.counterOffer)){
+          pushLog(`🤝 ${name}と成立！遡上料が資源${G.fees[0][target]}つに`); se("coin"); toast("交渉成立！");
+        }else toast("資源が足りません");
+        hideSheet(); render();
+      };
+      $("declineCounter").onclick=()=>{ sheetDismissable=true; pushLog(`🤝 ${name}との交渉は不成立`); hideSheet(); render(); };
+    }else{
+      pushLog(`🤝 ${name}に断られた…`); se("bad"); hideSheet(); render(); toast("断られた…");
+    }
+    return;
+  }
+  const ev=evaluateOffer(G,target,give,want,0);
+  if(ev.result==="accept"){
+    applyTrade(G,0,target,give,want);
+    pushLog(`🤝 ${name}と成立！ ${resText(give)}⇄${resText(want)}`);
+    se("coin"); hideSheet(); render(); toast("交渉成立！");
+  }else if(ev.result==="counter"){
+    sheetDismissable=false;
+    showSheet(`<h2>🤔 ${esc(name)}の対案</h2>
+      <p>「${resText(ev.counter.give)} ⇄ ${resText(ev.counter.want)} ならいいよ」</p>
+      <button class="bigbtn primary" id="acceptCounter">承諾する</button>
+      <button class="bigbtn" id="declineCounter">やめる</button>`);
+    $("acceptCounter").onclick=()=>{
+      sheetDismissable=true;
+      if(applyTrade(G,0,target,ev.counter.give,ev.counter.want)){
+        pushLog(`🤝 ${name}と成立！ ${resText(ev.counter.give)}⇄${resText(ev.counter.want)}`);
+        se("coin"); toast("交渉成立！");
+      }else toast("資源が足りません");
+      hideSheet(); render();
+    };
+    $("declineCounter").onclick=()=>{ sheetDismissable=true; pushLog(`🤝 ${name}との交渉は不成立`); hideSheet(); render(); };
+  }else{
+    pushLog(`🤝 ${name}に断られた…（${ev.why||""}）`); se("bad"); hideSheet(); render(); toast("断られた…");
+  }
+}
+/* CPU→人間オファー */
+function showCpuOffer(offer,done){
+  const from=G.players[offer.from];
+  sheetDismissable=false;
+  if(offer.type==="fee"){
+    showSheet(`<h2>🤝 ${esc(from.name)}から提案</h2>
+      <p style="font-size:19px">「${resText(offer.offer)} をあげるから<br>遡上料を下げてほしい」</p>
+      <p>今の料率：資源${G.fees[offer.from][0]}つ／R → ${Math.max(0,G.fees[offer.from][0]-1)}つ</p>
+      <button class="bigbtn primary" id="cpuOfferYes">承諾する</button>
+      <button class="bigbtn" id="cpuOfferNo">断る</button>`);
+    $("cpuOfferYes").onclick=()=>{
+      sheetDismissable=true;
+      if(applyFeeDeal(G,offer.from,0,offer.offer)){
+        pushLog(`🤝 ${from.name}と成立！遡上料が資源${G.fees[offer.from][0]}つに`); se("coin");
+      }
+      hideSheet(); render(); done();
+    };
+    $("cpuOfferNo").onclick=()=>{
+      sheetDismissable=true;
+      pushLog(`🤝 ${from.name}の提案を断った`); se("tap");
+      hideSheet(); render(); done();
+    };
+    return;
+  }
+  showSheet(`<h2>🤝 ${esc(from.name)}から提案</h2>
+    <p style="font-size:19px">「${resText(offer.want)} をくれたら<br>${resText(offer.give)} をあげるよ」</p>
+    <button class="bigbtn primary" id="cpuOfferYes">承諾する</button>
+    <button class="bigbtn" id="cpuOfferNo">断る</button>`);
+  $("cpuOfferYes").onclick=()=>{
+    sheetDismissable=true;
+    if(applyTrade(G,offer.from,0,offer.give,offer.want)){
+      pushLog(`🤝 ${from.name}と成立！ ${resText(offer.want)}⇄${resText(offer.give)}`); se("coin");
+    }
+    hideSheet(); render(); done();
+  };
+  $("cpuOfferNo").onclick=()=>{
+    sheetDismissable=true;
+    pushLog(`🤝 ${from.name}の提案を断った`); se("tap");
+    hideSheet(); render(); done();
+  };
+}
+/* ---- 市場・労力・燻製 ---- */
+function openMarket(){
+  if(!myTurnGuard()) return;
+  const rate=marketRate(G,0);
+  let give=null,get=null,smokeGive=null,smokeGet=null;
+  const hasSmoke=hasBuilding(G,0,"smoke")&&!G.players[0].smokeUsed;
+  const draw=()=>{
+    const marketLeft=Math.max(0,marketLimit(G)-(G.players[0].marketUsed||0));
+    showSheet(`<h2>🏪 漁協市場（${rate}→1・あと${marketLeft}回）</h2>
+      <div class="lbl">わたす（同じ資源${rate}つ）</div>
+      <div class="pickrow">${RES.map(k=>`<button class="pick${give===k?" sel":""}" data-give="${k}">${RES_INFO[k].icon}${rate}<small>持ち${G.players[0].res[k]}</small></button>`).join("")}</div>
+      <div class="lbl">もらう</div>
+      <div class="pickrow">${RES.map(k=>`<button class="pick${get===k?" sel":""}" data-get="${k}">${RES_INFO[k].icon}1<small>${RES_INFO[k].name}</small></button>`).join("")}</div>
+      <button class="bigbtn primary" id="marketGo" ${give&&get&&give!==get&&marketLeft>0?"":"disabled"}>交換する</button>
+      ${hasSmoke?`<div class="lbl">♨️ 燻製小屋：🪵🪨💧の2→1（1手番1回）</div>
+      <div class="pickrow">${RES.filter(k=>k!=="fry").map(k=>`<button class="pick${smokeGive===k?" sel":""}" data-sgive="${k}">${RES_INFO[k].icon}2<small>持ち${G.players[0].res[k]}</small></button>`).join("")}
+      <span style="font-weight:800">→</span>
+      ${RES.filter(k=>k!=="fry").map(k=>`<button class="pick${smokeGet===k?" sel":""}" data-sget="${k}">${RES_INFO[k].icon}1</button>`).join("")}</div>
+      <button class="bigbtn" id="smokeGo" ${smokeGive&&smokeGet&&smokeGive!==smokeGet?"":"disabled"}>燻製で変換する</button>`:""}
+      <button class="bigbtn" onclick="hideSheetUI()">やめる</button>`);
+    $("sheetCard").querySelectorAll("[data-give]").forEach(b=>b.onclick=()=>{give=b.dataset.give;se("tap");draw();});
+    $("sheetCard").querySelectorAll("[data-get]").forEach(b=>b.onclick=()=>{get=b.dataset.get;se("tap");draw();});
+    $("sheetCard").querySelectorAll("[data-sgive]").forEach(b=>b.onclick=()=>{smokeGive=b.dataset.sgive;se("tap");draw();});
+    $("sheetCard").querySelectorAll("[data-sget]").forEach(b=>b.onclick=()=>{smokeGet=b.dataset.sget;se("tap");draw();});
+    const go=$("marketGo");
+    if(go) go.onclick=()=>{
+      const r=marketTrade(G,0,give,get);
+      if(r.ok){ pushLog(r.msg); se("coin"); hideSheet(); render(); }
+      else { toast(r.why); se("bad"); }
+    };
+    const sgo=$("smokeGo");
+    if(sgo) sgo.onclick=()=>{
+      const r=smokeConvert(G,0,smokeGive,smokeGet);
+      if(r.ok){ pushLog(r.msg); se("coin"); hideSheet(); render(); }
+      else { toast(r.why); se("bad"); }
+    };
+  };
+  draw();
+}
+function openLabor(){
+  if(!myTurnGuard()) return;
+  showSheet(`<h2>✋ 労力 ${G.players[0].labor}枚</h2>
+    <p>労力2枚 → 好きな資源1つ</p>
+    <div class="pickrow">${RES.map(k=>`<button class="pick" data-labor="${k}">${RES_INFO[k].icon}1<small>${RES_INFO[k].name}</small></button>`).join("")}</div>
+    <button class="bigbtn" onclick="hideSheetUI()">やめる</button>`);
+  $("sheetCard").querySelectorAll("[data-labor]").forEach(b=>b.onclick=()=>{
+    const r=laborExchange(G,0,b.dataset.labor);
+    if(r.ok){ pushLog(r.msg); se("coin"); hideSheet(); render(); } else { toast(r.why); se("bad"); }
+  });
+}
+/* ---- ターン進行 ---- */
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function advanceTurns(){
+  const gen=gameGen;
+  busy=true; render();
+  while(true){
+    if(gen!==gameGen||!G) return; // 港へ戻った/再開始した旧ループは即終了
+    while(portPaused&&gen===gameGen) await wait(200);
+    if(gen!==gameGen||!G) return;
+    if(G.turn===0){ busy=false; render(); toast("あなたの番"); return; }
+    const p=G.turn;
+    toast(`${G.players[p].name}の番`);
+    await wait(650);
+    if(gen!==gameGen||!G) return;
+    while(portPaused&&gen===gameGen) await wait(200);
+    if(gen!==gameGen||!G) return;
+    const offer=cpuMaybeOfferToHuman(G,p);
+    if(offer){ await new Promise(res=>showCpuOffer(offer,res)); await wait(250); }
+    if(gen!==gameGen||!G) return;
+    const msgs=cpuExecute(G,p);
+    for(const m of msgs){
+      if(gen!==gameGen||!G) return;
+      pushLog(m); render(); se(m.includes("建てた")||m.includes("魚道を作った")?"build":"tap");
+      await wait(620);
+      while(portPaused&&gen===gameGen) await wait(200);
+    }
+    if(gen!==gameGen||!G) return;
+    await wait(200);
+    if(gen!==gameGen||!G) return;
+    G.orderPos++;
+    if(G.orderPos>=G.order.length){
+      if(checkGameEnd(G)){ busy=false; render(); showResult(); return; }
+      G.round++;
+      startRound(G).forEach(m=>pushLog(m));
+      const s=SEASONS[G.forecast[G.round-1]];
+      toast(`${s.icon} ${s.name}・第${G.round}ラウンド`);
+      se("splash"); render(); await wait(700);
+    }else{
+      G.turn=G.order[G.orderPos];
+    }
+    render();
+  }
+}
+async function endMyTurn(){
+  if(!myTurnGuard()) return;
+  const gen=gameGen;
+  se("tap");
+  G.orderPos++;
+  if(G.orderPos>=G.order.length){
+    busy=true; render();
+    if(checkGameEnd(G)){ busy=false; render(); showResult(); return; }
+    G.round++;
+    startRound(G).forEach(m=>pushLog(m));
+    const s=SEASONS[G.forecast[G.round-1]];
+    toast(`${s.icon} ${s.name}・第${G.round}ラウンド`);
+    se("splash"); render(); await wait(700);
+    if(gen!==gameGen||!G) return;
+  }else{
+    G.turn=G.order[G.orderPos];
+  }
+  advanceTurns();
+}
+function showResult(){
+  bgmStop(); se("win");
+  const rows=G.players.map((p,i)=>({p,i,pt:score(G,i)}))
+    .sort((a,b)=>{ const ka=tieKey(G,a.i),kb=tieKey(G,b.i);
+      for(let k=0;k<ka.length;k++) if(ka[k]!==kb[k]) return kb[k]-ka[k]; return 0; });
+  const win=G.players[G.winner];
+  sheetDismissable=false;
+  showSheet(`<div style="font-size:46px">🏆</div>
+    <h2>${G.winner===0?"あなたの勝ち！":esc(win.name)+"の勝ち"}</h2>
+    <p>${G.round}ラウンドで終了</p>
+    ${rows.map((r,idx)=>`<div class="resultrow"><span>${idx+1}位</span>
+      <span class="dot" style="background:${r.p.color}"></span><span>${esc(r.p.name)}</span>
+      <span class="pt">${r.pt}点</span></div>`).join("")}
+    <button class="bigbtn primary" id="againBtn">もう一度</button>
+    <button class="bigbtn" id="toTitleBtn">タイトルへ</button>
+    <div class="credit">ryuichi umeda</div>`);
+  $("againBtn").onclick=()=>{ sheetDismissable=true; hideSheet(); startGame(playerCount); };
+  $("toTitleBtn").onclick=()=>{ sheetDismissable=true; hideSheet(); toTitle(); };
+}
+function toTitle(){
+  gameGen++; inGame=false; portPaused=false;
+  bgmStop(); G=null; busy=false;
+  $("titleOv").classList.add("show");
+}
+function startGame(n){
+  gameGen++; inGame=true; portPaused=false;
+  playerCount=n;
+  G=createGame(n,(Date.now()%1000000)+7);
+  const msgs=startRound(G);
+  pushLog(msgs);
+  pushLog("🐟 あなたの番。地点をタップして建てよう");
+  $("titleOv").classList.remove("show");
+  busy=false; render();
+  audioInit(); bgmStart();
+  const s=SEASONS[G.forecast[0]];
+  toast(`${s.icon} ${s.name}・第1ラウンド`);
+  if(G.turn!==0) advanceTurns();
+}
+/* ---- イベント ---- */
+document.addEventListener("pointerdown",()=>{ if(inGame&&soundOn&&G&&G.phase==="play") bgmStart(); });
+$("board").addEventListener("click",e=>{
+  const siteEl=e.target.closest("[data-site]");
+  const weirEl=e.target.closest("[data-weir]");
+  if(siteEl){ se("tap"); openSiteSheet(siteEl.dataset.site); }
+  else if(weirEl){ se("tap"); openWeirSheet(weirEl.dataset.weir); }
+});
+$("tradeBtn").onclick=()=>{ se("tap"); openTrade(); };
+$("marketBtn").onclick=()=>{ se("tap"); openMarket(); };
+$("laborBtn").onclick=()=>{ se("tap"); openLabor(); };
+$("endBtn").onclick=endMyTurn;
+$("soundBtn").onclick=()=>{ audioInit(); setSound(!soundOn); if(soundOn) se("tap"); };
+$("titleSoundBtn").onclick=()=>{ audioInit(); setSound(!soundOn); if(soundOn) se("tap"); };
+$("portBtn").onclick=()=>{
+  if(!G||!inGame){ return; }
+  se("tap"); portPaused=true;
+  showSheet(`<div style="font-size:42px">⚓</div><h2>港へ戻る？</h2>
+    <p>今の対戦は終わります。</p>
+    <button class="bigbtn" id="portStay">つづける</button>
+    <button class="bigbtn primary" id="portGo">港へ戻る</button>`);
+  $("portStay").onclick=()=>{ portPaused=false; hideSheet(); };
+  $("portGo").onclick=()=>{ hideSheet(); toTitle(); };
+};
+$("countSeg").querySelectorAll("button").forEach(b=>{
+  b.onclick=()=>{
+    playerCount=+b.dataset.n;
+    $("countSeg").querySelectorAll("button").forEach(x=>x.classList.toggle("sel",x===b));
+    se("tap");
+  };
+});
+$("startBtn").onclick=()=>{ audioInit(); se("build"); startGame(playerCount); };
+$("howBtn").onclick=()=>{
+  se("tap");
+  showSheet(`<h2>📖 遊び方</h2><div class="howto">
+    <p>🎯 <b>10点</b>先取（そのラウンドの終わりまで）か、規定ラウンド終了時に最高点で勝ち。</p>
+    <p>🐟 産卵床・孵化場は<b>2点</b>。ただし<b>海まで魚道がつながっていないと0点・生産なし</b>（「切」表示）。</p>
+    <p>🪜 堰をタップして魚道（🪵2🪨2）。他人の魚道を通ると毎R<b>遡上料</b>を払います。交渉で下げたり、別の支流に自分の魚道を作って回避できます。</p>
+    <p>🌸 季節は2R先まで予報表示。生産ゼロの人は✋労力（2枚で資源1つ）。</p>
+    <p>🤝 交渉は1手番2回まで。将来の約束はなし。🏪漁協市場は3→1（渡し場で2→1）、1手番1回まで（2人戦は2回）。</p>
+    <p>🏠 建物：産卵床🪨2💧1／孵化場🪵1💧1🐟2／燻製小屋🪵2🐟1（1点・資源2→1変換）／渡し場🪵1🪨1（市場改善）。建設は1手番に建物1つ＋魚道1つまで。</p>
+    </div>
+    <button class="bigbtn primary" onclick="hideSheetUI()">わかった</button>`);
+};
+setSound(soundOn);
+G=createGame(4,42); render(); // タイトル裏の盤面プレビュー
+// デモ/スクショ用：#demo で即開始、#demo2 は切れた孵化場つき
+if(location.hash.includes("demo")){
+  startGame(4);
+  if(location.hash.includes("demo2")){
+    G.players[0].res={wood:3,stone:3,water:2,fry:2};
+    buildOnSite(G,0,"M2L","hatch"); // 中流の堰に魚道なし＝切
+    G.players[0].builds=0;
+    pushLog("⚠️ 孵化場は遡上が切れて0点…魚道が要る！");
+    render();
+  }
+  window.__game=()=>G;
+}
+}
+</script>
+</body>
+</html>
