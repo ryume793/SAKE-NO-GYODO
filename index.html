@@ -105,6 +105,31 @@ main{flex:1;display:flex;min-height:0;margin-top:6px;gap:8px}
   font-size:20px;font-weight:800;cursor:pointer;color:var(--ink)}
 .stepper .v{min-width:26px;font-size:19px;font-weight:800;text-align:center}
 .lbl{font-size:13px;font-weight:800;color:#8a6b45;margin-top:10px}
+/* tutorial */
+#coach{position:fixed;z-index:55;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 56px);
+  width:min(430px,calc(100vw - 16px));background:#fff8eaf2;border:3px solid var(--accent);border-radius:16px;
+  box-shadow:0 8px 24px #0006;padding:7px 10px 8px;display:none}
+body.tutorial #toast{top:auto;bottom:calc(var(--sab) + 148px)}
+#coach.show{display:block}
+#coach .step{font-size:11px;font-weight:800;color:var(--accent);letter-spacing:.08em}
+#coach h2{font-size:18px;margin:0 0 1px;line-height:1.2}
+#coach p{font-size:14px;line-height:1.35;margin:0;font-weight:650}
+#coach .row{display:flex;gap:8px;margin-top:6px}
+#coach button{min-height:42px;border-radius:13px;border:2px solid var(--wood2);background:#fff;
+  font-size:15px;font-weight:800;color:var(--ink);cursor:pointer;padding:0 14px}
+#coachNext{flex:1;background:var(--accent)!important;border-color:#9c3f1f!important;color:#fff!important}
+#coach .prog{height:5px;background:#ead9b8;border-radius:99px;overflow:hidden;margin-top:5px}
+#coach .prog i{display:block;height:100%;background:var(--good);border-radius:99px;transition:width .25s}
+.tut-target{outline:4px solid #ffcf3f!important;outline-offset:2px;box-shadow:0 0 0 7px #c8552e55,0 0 22px #ffcf3f!important;
+  animation:tutPulse .85s ease-in-out infinite alternate;position:relative;z-index:5}
+g.tut-target{outline:none!important;filter:drop-shadow(0 0 7px #ffcf3f) drop-shadow(0 0 13px #c8552e)}
+@keyframes tutPulse{from{transform:scale(1)}to{transform:scale(1.035)}}
+g.tut-target{animation:none}
+@media (orientation:landscape) and (max-height:500px){
+  #coach{top:calc(var(--sat) + 46px);left:8px;transform:none;width:min(360px,44vw);padding:6px 9px}
+  #coach h2{font-size:17px}#coach p{font-size:13px}
+  #coach button{min-height:38px}
+}
 #toast{position:fixed;left:50%;top:calc(var(--sat) + 64px);transform:translateX(-50%) translateY(-8px);
   background:#3d2c1e;color:#fff;font-weight:800;font-size:17px;padding:10px 20px;border-radius:999px;
   opacity:0;pointer-events:none;transition:.25s;z-index:60;white-space:nowrap;box-shadow:0 6px 18px #0005}
@@ -170,7 +195,8 @@ main{flex:1;display:flex;min-height:0;margin-top:6px;gap:8px}
     <div class="seg" id="countSeg">
       <button data-n="2">2人</button><button data-n="3">3人</button><button data-n="4" class="sel">4人</button>
     </div>
-    <button class="bigbtn primary" id="startBtn">▶ はじめる</button>
+    <button class="bigbtn primary" id="tutorialBtn">🐟 チュートリアル</button>
+    <button class="bigbtn" id="startBtn">▶ はじめる</button>
     <button class="bigbtn" id="howBtn">📖 遊び方</button>
     <button class="bigbtn" id="titleSoundBtn">🔊 音：オン</button>
     <div class="credit">試作版 ／ ryuichi umeda</div>
@@ -178,6 +204,11 @@ main{flex:1;display:flex;min-height:0;margin-top:6px;gap:8px}
 </div>
 
 <div class="overlay" id="sheetOv"><div class="card" id="sheetCard"></div></div>
+<div id="coach" role="dialog" aria-live="polite">
+  <div class="step" id="coachStep"></div><h2 id="coachTitle"></h2><p id="coachText"></p>
+  <div class="prog"><i id="coachProg"></i></div>
+  <div class="row"><button id="coachExit">やめる</button><button id="coachNext">つぎへ ▶</button></div>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -877,6 +908,7 @@ function render(){
     <div class="n">${me.res[k]}</div><div class="lb">${RES_INFO[k].name}</div></div>`).join("");
   const myTurn=G.phase==="play"&&G.turn===0&&!busy;
   $("hint").textContent =
+    (typeof tutorial!=="undefined"&&tutorial) ? "光っている所をタップ" :
     G.phase==="end" ? "おしまい！" :
     busy||G.turn!==0 ? `${G.players[G.turn].name}の番…` :
     `地点＝建てる／堰＝魚道`;
@@ -888,11 +920,16 @@ function render(){
   $("laborSub").textContent=G.round===1?me.labor+"枚・2Rから":me.labor+"枚（2→1）";
   $("endBtn").disabled=!myTurn;
   $("log").innerHTML=G.log.slice(0,3).map(m=>`<div>${esc(m)}</div>`).join("");
+  if(typeof refreshTutorial==="function") refreshTutorial();
 }
 /* ---- シート ---- */
-function showSheet(html){ $("sheetCard").innerHTML=html; $("sheetOv").classList.add("show"); }
+function showSheet(html){ $("sheetCard").innerHTML=html; $("sheetOv").classList.add("show"); if(typeof refreshTutorial==="function") setTimeout(refreshTutorial,0); }
 function hideSheet(){ $("sheetOv").classList.remove("show"); }
-$("sheetOv").addEventListener("click",e=>{ if(e.target===$("sheetOv")&&sheetDismissable) hideSheet(); });
+$("sheetOv").addEventListener("click",e=>{
+  if(e.target!==$("sheetOv")||!sheetDismissable) return;
+  if(typeof tutorial!=="undefined"&&tutorial){ toast("光っているボタンを押してね"); return; }
+  hideSheet();
+});
 let sheetDismissable=true;
 function myTurnGuard(){ return G&&G.phase==="play"&&G.turn===0&&!busy; }
 
@@ -931,8 +968,14 @@ function openSiteSheet(siteId){
     <button class="bigbtn" onclick="hideSheetUI()">やめる</button>`);
   $("sheetCard").querySelectorAll("[data-build]").forEach(btn=>{
     btn.onclick=()=>{
+      if(typeof tutorial!=="undefined"&&tutorial){
+        const want=tutorial.step===4?"spawn":tutorial.step===7?"hatch":null;
+        if(btn.dataset.build!==want){ toast("光っている建物を選んでね"); se("bad"); return; }
+      }
       const r=buildOnSite(G,0,siteId,btn.dataset.build);
-      if(r.ok){ pushLog(r.msg); se("build"); hideSheet(); render(); }
+      if(r.ok){ pushLog(r.msg); se("build"); hideSheet(); render();
+        if(typeof tutorial!=="undefined"&&tutorial&&(tutorial.step===4||tutorial.step===7)) advanceTutorial();
+      }
       else { toast(r.why); se("bad"); }
     };
   });
@@ -958,11 +1001,20 @@ function openWeirSheet(weirId){
     <button class="bigbtn" onclick="hideSheetUI()">やめる</button>`);
   $("buildFishwayBtn").onclick=()=>{
     const r=buildFishway(G,0,weirId);
-    if(r.ok){ pushLog(r.msg); se("splash"); hideSheet(); render(); }
+    if(r.ok){ pushLog(r.msg); se("splash"); hideSheet(); render();
+      if(typeof tutorial!=="undefined"&&tutorial&&tutorial.step===6) advanceTutorial();
+    }
     else { toast(r.why); se("bad"); }
   };
 }
-window.hideSheetUI=()=>{ se("tap"); hideSheet(); };
+window.hideSheetUI=()=>{
+  se("tap"); hideSheet();
+  if(typeof tutorial!=="undefined"&&tutorial&&tutorial.sub==="sheet"&&(tutorial.step===3||tutorial.step===5)) advanceTutorial();
+  else {
+    if(typeof tutorial!=="undefined"&&tutorial&&tutorial.sub==="sheet") tutorial.sub="";
+    if(typeof refreshTutorial==="function") refreshTutorial();
+  }
+};
 
 /* ---- 交渉 ---- */
 let tradeState=null;
@@ -1001,12 +1053,23 @@ function renderTrade(){
     ${tradeState.mode==="res"?`<div class="lbl">ほしい</div><div class="pickrow">${stepperRow("want")}</div>`:""}
     <button class="bigbtn primary" id="proposeBtn">提示する（あと${2-G.players[0].offers}回）</button>
     <button class="bigbtn" onclick="hideSheetUI()">やめる</button>`);
-  $("sheetCard").querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{tradeState.mode=b.dataset.mode;se("tap");renderTrade();});
-  $("sheetCard").querySelectorAll("[data-target]").forEach(b=>b.onclick=()=>{tradeState.target=+b.dataset.target;se("tap");renderTrade();});
+  $("sheetCard").querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
+    if(typeof tutorial!=="undefined"&&tutorial&&tutorial.step===9){ toast("今回は資源の交換だよ"); return; }
+    tradeState.mode=b.dataset.mode;se("tap");renderTrade();
+  });
+  $("sheetCard").querySelectorAll("[data-target]").forEach(b=>b.onclick=()=>{
+    if(typeof tutorial!=="undefined"&&tutorial&&tutorial.step===9&&+b.dataset.target!==1){ toast("相手はあおだよ"); return; }
+    tradeState.target=+b.dataset.target;se("tap");renderTrade();
+  });
   $("sheetCard").querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{
     const [kind,k,d]=b.dataset.step.split(":");
+    if(typeof tutorial!=="undefined"&&tutorial&&tutorial.step===9){
+      const ok=(kind==="give"&&k==="wood")||(kind==="want"&&k==="stone");
+      if(!ok){ toast("光っている所を押してね"); se("bad"); return; }
+    }
     const cur=tradeState[kind][k]||0;
     let next=Math.max(0,Math.min(3,cur+ +d));
+    if(typeof tutorial!=="undefined"&&tutorial&&tutorial.step===9) next=Math.min(next,1);
     if(kind==="give") next=Math.min(next,G.players[0].res[k]);
     if(next===0) delete tradeState[kind][k]; else tradeState[kind][k]=next;
     se("tap"); renderTrade();
@@ -1014,6 +1077,17 @@ function renderTrade(){
   $("proposeBtn").onclick=proposeTrade;
 }
 function proposeTrade(){
+  if(typeof tutorial!=="undefined"&&tutorial&&tutorial.step===9){
+    const {target,give,want}=tradeState;
+    if(!(give.wood===1&&totalRes(give)===1&&want.stone===1&&totalRes(want)===1)){
+      toast("🪵1 ⇄ 🪨1 にしてね"); se("bad"); return;
+    }
+    if(applyTrade(G,0,target,give,want)){
+      pushLog(`🤝 ${G.players[target].name}と成立！ 🪵1⇄🪨1`);
+      se("coin"); hideSheet(); render(); toast("交渉成立！"); advanceTutorial();
+    }
+    return;
+  }
   if(G.players[0].offers>=2){ toast("交渉は1手番2回まで"); se("bad"); return; }
   const {mode,target,give,want}=tradeState;
   if(totalRes(give)===0){ toast("わたす資源を選んでね"); se("bad"); return; }
@@ -1139,7 +1213,9 @@ function openMarket(){
     const go=$("marketGo");
     if(go) go.onclick=()=>{
       const r=marketTrade(G,0,give,get);
-      if(r.ok){ pushLog(r.msg); se("coin"); hideSheet(); render(); }
+      if(r.ok){ pushLog(r.msg); se("coin"); hideSheet(); render();
+        if(typeof tutorial!=="undefined"&&tutorial&&tutorial.step===10) advanceTutorial();
+      }
       else { toast(r.why); se("bad"); }
     };
     const sgo=$("smokeGo");
@@ -1244,11 +1320,15 @@ function showResult(){
   $("toTitleBtn").onclick=()=>{ sheetDismissable=true; hideSheet(); toTitle(); };
 }
 function toTitle(){
+  if(typeof tutorial!=="undefined"){ tutorial=null; document.body.classList.remove("tutorial"); const c=$("coach"); if(c)c.classList.remove("show"); }
+  sheetDismissable=true; hideSheet();
   gameGen++; inGame=false; portPaused=false;
   bgmStop(); G=null; busy=false;
   $("titleOv").classList.add("show");
 }
 function startGame(n){
+  if(typeof tutorial!=="undefined"){ tutorial=null; document.body.classList.remove("tutorial"); const c=$("coach"); if(c)c.classList.remove("show"); }
+  sheetDismissable=true; hideSheet();
   gameGen++; inGame=true; portPaused=false;
   playerCount=n;
   G=createGame(n,(Date.now()%1000000)+7);
@@ -1262,21 +1342,161 @@ function startGame(n){
   toast(`${s.icon} ${s.name}・第1ラウンド`);
   if(G.turn!==0) advanceTurns();
 }
+/* ---- チュートリアル（実操作・固定シナリオ） ---- */
+let tutorial=null, tutorialAdvanceAt=0;
+const TUTORIAL_STEPS=[
+ {title:"🎯 まず目標",text:"10点を先に取るゲームです。産卵床と孵化場は、それぞれ2点になります。",target:"#coachNext",next:true},
+ {title:"🐟 鮭は海から上る",text:"海は下、上流は上。鮭は川を上って、産卵床や孵化場へ向かいます。",target:'g[data-weir="W1"]',next:true},
+ {title:"🪵 資源を使う",text:"木・石・清水・稚魚を払って建てます。練習用に、たくさん持たせてあります。",target:"#myRes",next:true},
+ {title:"🥚 自分の産卵床",text:"光っている自分の産卵床をタップして、点と生産を見てみましょう。",target:'g[data-site="M1L"]'},
+ {title:"＋ 空き地点に建てる",text:"光っている空き地点をタップしましょう。海までつながっている場所です。",target:'g[data-site="B1L"]'},
+ {title:"⚠️ 上流はまだ切れている",text:"光っている上流の空き地点をタップ。魚道がないと、建てても0点です。",target:'g[data-site="M2L"]'},
+ {title:"🪜 魚道を作る",text:"中流の堰をタップして、魚道を建てましょう。これで鮭が上れます。",target:'g[data-weir="W2"]'},
+ {title:"🏠 上流に孵化場",text:"つながった上流地点をタップして、孵化場を建てましょう。",target:'g[data-site="M2L"]'},
+ {title:"💰 遡上料",text:"相手があなたの魚道を使うと、毎ラウンド資源をもらえます。逆に相手の魚道を使うと払います。交渉で下げられます。",target:'g[data-weir="W2"]',next:true},
+ {title:"🤝 交渉してみよう",text:"足りない資源は相手と交換できます。「交渉」をタップしましょう。",target:"#tradeBtn"},
+ {title:"🏪 市場も使える",text:"相手と合わない時は市場です。「市場」をタップしましょう。",target:"#marketBtn"},
+ {title:"🌸 季節と労力",text:"上は今と2ラウンド先の予報。生産がゼロの時は✋労力をもらい、2枚で資源1つにできます。",target:"#forecast",next:true},
+ {title:"▶ 手番を終える",text:"建てる・交渉する・市場を使う。終わったら「終わる」を押します。押してみましょう。",target:"#endBtn"}
+];
+function tutorialStep(){ return tutorial?TUTORIAL_STEPS[tutorial.step]:null; }
+function tutorialTargetSelector(){
+  if(!tutorial) return null;
+  const step=tutorial.step;
+  if(step===3&&tutorial.sub==="sheet") return "#sheetCard .bigbtn";
+  if(step===4&&tutorial.sub==="sheet") return '[data-build="spawn"]';
+  if(step===5&&tutorial.sub==="sheet") return "#sheetCard .bigbtn";
+  if(step===6&&tutorial.sub==="sheet") return "#buildFishwayBtn";
+  if(step===7&&tutorial.sub==="sheet") return '[data-build="hatch"]';
+  if(step===9&&tutorial.sub==="sheet"){
+    if(!tradeState||!(tradeState.give.wood>0)) return '[data-step="give:wood:1"]';
+    if(!(tradeState.want.stone>0)) return '[data-step="want:stone:1"]';
+    return "#proposeBtn";
+  }
+  if(step===10&&tutorial.sub==="sheet"){
+    if(!document.querySelector("[data-give].sel")) return '[data-give="wood"]';
+    if(!document.querySelector("[data-get].sel")) return '[data-get="fry"]';
+    return "#marketGo";
+  }
+  return tutorialStep().target;
+}
+function refreshTutorial(){
+  document.querySelectorAll(".tut-target").forEach(el=>el.classList.remove("tut-target"));
+  if(!tutorial) return;
+  const step=tutorialStep();
+  $("coach").classList.add("show");
+  $("coachStep").textContent=`チュートリアル ${tutorial.step+1} / ${TUTORIAL_STEPS.length}`;
+  let text=step.text;
+  if(tutorial.step===3&&tutorial.sub==="sheet") text="海までつながっているので2点です。「とじる」を押しましょう。";
+  if(tutorial.step===4&&tutorial.sub==="sheet") text="産卵床を選びましょう。コストは🪨2・💧1です。";
+  if(tutorial.step===5&&tutorial.sub==="sheet") text="「遡上なし→0点」と出ています。先に魚道が必要です。「やめる」を押しましょう。";
+  if(tutorial.step===6&&tutorial.sub==="sheet") text="「建てる」を押しましょう。コストは🪵2・🪨2です。";
+  if(tutorial.step===7&&tutorial.sub==="sheet") text="孵化場を選びましょう。今度は海までつながっています。";
+  if(tutorial.step===9&&tutorial.sub==="sheet"){
+    if(!tradeState||!(tradeState.give.wood>0)) text="わたす側の🪵木の「＋」を1回押しましょう。";
+    else if(!(tradeState.want.stone>0)) text="ほしい側の🪨石の「＋」を1回押しましょう。";
+    else text="🪵1 ⇄ 🪨1 です。「提示する」を押しましょう。";
+  }
+  if(tutorial.step===10&&tutorial.sub==="sheet"){
+    if(!document.querySelector("[data-give].sel")) text="わたす資源は🪵木3つ。光っているボタンを押しましょう。";
+    else if(!document.querySelector("[data-get].sel")) text="もらう資源は🐟稚魚1つ。光っているボタンを押しましょう。";
+    else text="🪵3 → 🐟1 です。「交換する」を押しましょう。";
+  }
+  $("coachTitle").textContent=step.title;
+  $("coachText").textContent=text;
+  $("coachProg").style.width=((tutorial.step+1)/TUTORIAL_STEPS.length*100)+"%";
+  $("coachNext").style.display=step.next?"":"none";
+  const sel=tutorialTargetSelector();
+  const el=sel?document.querySelector(sel):null;
+  if(el) el.classList.add("tut-target");
+}
+function advanceTutorial(){
+  if(!tutorial) return;
+  const now=Date.now(); if(now-tutorialAdvanceAt<160) return; tutorialAdvanceAt=now;
+  tutorial.step++; tutorial.sub="";
+  if(tutorial.step>=TUTORIAL_STEPS.length){ finishTutorial(); return; }
+  // 練習を止めないよう、各段階で建設枠を戻す
+  if(G&&G.players[0]){ G.players[0].builds=0; G.players[0].fishways=0; }
+  if(tutorial.step===8&&G){
+    const s=G.sites.find(x=>x.id==="M2R");
+    if(s&&!s.building) s.building={type:"spawn",owner:1};
+    pushLog("💰 あおがあなたの魚道を使うようになった");
+  }
+  se("coin"); render(); refreshTutorial();
+}
+function startTutorial(){
+  gameGen++; inGame=true; portPaused=false; busy=false;
+  tutorial={step:0,sub:""}; document.body.classList.add("tutorial"); sheetDismissable=true;
+  G=createGame(2,20261219);
+  G.forecast=["spring","summer","autumn","winter","spring","summer","autumn","winter","spring","summer","autumn","winter","spring","summer","autumn","winter"];
+  G.order=[0,1]; G.orderPos=0; G.turn=0;
+  G.players[0].res={wood:8,stone:7,water:3,fry:3}; G.players[0].labor=2;
+  G.players[1].res={wood:3,stone:3,water:2,fry:2}; G.players[1].labor=1;
+  G.log=["🐟 チュートリアル開始"];
+  $("titleOv").classList.remove("show");
+  hideSheet(); render(); refreshTutorial();
+  audioInit(); bgmStart();
+}
+function exitTutorial(){
+  tutorial=null; document.body.classList.remove("tutorial"); $("coach").classList.remove("show");
+  document.querySelectorAll(".tut-target").forEach(el=>el.classList.remove("tut-target"));
+  hideSheet(); toTitle();
+}
+function finishTutorial(){
+  tutorial=null; document.body.classList.remove("tutorial"); $("coach").classList.remove("show");
+  document.querySelectorAll(".tut-target").forEach(el=>el.classList.remove("tut-target"));
+  bgmStop(); se("win"); sheetDismissable=false;
+  showSheet(`<div style="font-size:46px">🐟</div><h2>チュートリアル完了！</h2>
+    <p>魚道をつなぐ → 建てる → 交渉・市場で補う。<br>この流れで10点を目指しましょう。</p>
+    <button class="bigbtn primary" id="tutStartReal">▶ 本番をはじめる</button>
+    <button class="bigbtn" id="tutToTitle">タイトルへ</button>`);
+  $("tutStartReal").onclick=()=>{ sheetDismissable=true; hideSheet(); startGame(playerCount); };
+  $("tutToTitle").onclick=()=>{ sheetDismissable=true; hideSheet(); toTitle(); };
+}
+function tutorialBoardGuard(siteId,weirId){
+  if(!tutorial) return true;
+  const expected={3:["site","M1L"],4:["site","B1L"],5:["site","M2L"],6:["weir","W2"],7:["site","M2L"]}[tutorial.step];
+  if(!expected||tutorial.sub==="sheet"){ toast("光っている所をタップしてね"); se("bad"); return false; }
+  const ok=(expected[0]==="site"&&siteId===expected[1])||(expected[0]==="weir"&&weirId===expected[1]);
+  if(!ok){ toast("光っている所をタップしてね"); se("bad"); return false; }
+  tutorial.sub="sheet";
+  return true;
+}
+function tutorialActionGuard(name){
+  if(!tutorial) return true;
+  const expected={9:"trade",10:"market",12:"end"}[tutorial.step];
+  if(name!==expected||tutorial.sub==="sheet"){ toast("光っているボタンを押してね"); se("bad"); return false; }
+  if(name==="trade"||name==="market") tutorial.sub="sheet";
+  return true;
+}
+
 /* ---- イベント ---- */
 document.addEventListener("pointerdown",()=>{ if(inGame&&soundOn&&G&&G.phase==="play") bgmStart(); });
 $("board").addEventListener("click",e=>{
   const siteEl=e.target.closest("[data-site]");
   const weirEl=e.target.closest("[data-weir]");
+  if(typeof tutorial!=="undefined"&&tutorial&&!tutorialBoardGuard(siteEl?siteEl.dataset.site:null,weirEl?weirEl.dataset.weir:null)) return;
   if(siteEl){ se("tap"); openSiteSheet(siteEl.dataset.site); }
   else if(weirEl){ se("tap"); openWeirSheet(weirEl.dataset.weir); }
+  if(typeof refreshTutorial==="function") setTimeout(refreshTutorial,0);
 });
-$("tradeBtn").onclick=()=>{ se("tap"); openTrade(); };
-$("marketBtn").onclick=()=>{ se("tap"); openMarket(); };
-$("laborBtn").onclick=()=>{ se("tap"); openLabor(); };
-$("endBtn").onclick=endMyTurn;
+$("tradeBtn").onclick=()=>{ if(!tutorialActionGuard("trade"))return; se("tap"); openTrade(); setTimeout(refreshTutorial,0); };
+$("marketBtn").onclick=()=>{ if(!tutorialActionGuard("market"))return; se("tap"); openMarket(); setTimeout(refreshTutorial,0); };
+$("laborBtn").onclick=()=>{ if(!tutorialActionGuard("labor"))return; se("tap"); openLabor(); };
+$("endBtn").onclick=()=>{
+  if(tutorial){
+    if(!tutorialActionGuard("end")) return;
+    se("win"); advanceTutorial(); return;
+  }
+  endMyTurn();
+};
+$("tutorialBtn").onclick=()=>{ audioInit(); se("build"); startTutorial(); };
+$("coachNext").onclick=()=>{ if(tutorial&&tutorialStep().next) advanceTutorial(); };
+$("coachExit").onclick=()=>{ se("tap"); exitTutorial(); };
 $("soundBtn").onclick=()=>{ audioInit(); setSound(!soundOn); if(soundOn) se("tap"); };
 $("titleSoundBtn").onclick=()=>{ audioInit(); setSound(!soundOn); if(soundOn) se("tap"); };
 $("portBtn").onclick=()=>{
+  if(tutorial){ se("tap"); exitTutorial(); return; }
   if(!G||!inGame){ return; }
   se("tap"); portPaused=true;
   showSheet(`<div style="font-size:42px">⚓</div><h2>港へ戻る？</h2>
@@ -1304,12 +1524,16 @@ $("howBtn").onclick=()=>{
     <p>🤝 交渉は1手番2回まで。将来の約束はなし。🏪漁協市場は3→1（渡し場で2→1）、1手番1回まで（2人戦は2回）。</p>
     <p>🏠 建物：産卵床🪨2💧1／孵化場🪵1💧1🐟2／燻製小屋🪵2🐟1（1点・資源2→1変換）／渡し場🪵1🪨1（市場改善）。建設は1手番に建物1つ＋魚道1つまで。</p>
     </div>
-    <button class="bigbtn primary" onclick="hideSheetUI()">わかった</button>`);
+    <button class="bigbtn primary" id="howTutorialBtn">🐟 チュートリアルで覚える</button>
+    <button class="bigbtn" onclick="hideSheetUI()">わかった</button>`);
+  $("howTutorialBtn").onclick=()=>{ hideSheet(); startTutorial(); };
 };
 setSound(soundOn);
 G=createGame(4,42); render(); // タイトル裏の盤面プレビュー
 // デモ/スクショ用：#demo で即開始、#demo2 は切れた孵化場つき
-if(location.hash.includes("demo")){
+if(location.hash.includes("tutorial")){
+  startTutorial(); window.__game=()=>G; window.__tutorial=()=>tutorial;
+}else if(location.hash.includes("demo")){
   startGame(4);
   if(location.hash.includes("demo2")){
     G.players[0].res={wood:3,stone:3,water:2,fry:2};
